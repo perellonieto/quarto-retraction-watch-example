@@ -13,6 +13,7 @@ plot_publication_counts_and_retractions(
   highlight_countries = NULL,
   highlight_colour = "red",
   show_ratio = FALSE,
+  show_counts = FALSE,
   title = "Published documents and retractions per country"
 )
 }
@@ -45,6 +46,9 @@ from the retractions, whatever the colour of the bars.}
 \item{show_ratio}{If \code{TRUE}, writes the retractions as a percentage of
 the documents (\code{retraction_ratio}, with two significant digits) to the
 right of each retractions bar.}
+
+\item{show_counts}{If \code{TRUE}, writes the number of documents inside each
+documents bar, next to its right end.}
 
 \item{title}{Plot title.}
 }

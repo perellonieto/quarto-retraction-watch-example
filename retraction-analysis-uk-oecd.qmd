@@ -81,7 +81,8 @@ ggplotly(plot_publication_counts_and_retractions(
   colour = "steelblue", 
   year_col = publication_year_col,
   highlight_countries = c("United Kingdom"),
-  show_ratio = TRUE))
+  show_ratio = TRUE,
+  show_counts = TRUE))
 ```
 
 # Top 2 retraction reasons of each year (2000-2025) in the OECD and UK

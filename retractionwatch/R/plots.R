@@ -1028,6 +1028,8 @@ plot_number_of_total_retractions_per_year <- function(retraction_data,
 #' @param show_ratio If `TRUE`, writes the retractions as a percentage of
 #'   the documents (`retraction_ratio`, with two significant digits) to the
 #'   right of each retractions bar.
+#' @param show_counts If `TRUE`, writes the number of documents inside each
+#'   documents bar, next to its right end.
 #' @param title Plot title.
 #' @return A ggplot object. Its data has one row per country with columns
 #'   `Country`, `total_papers`, `retractions`, `retraction_ratio`,
@@ -1042,6 +1044,7 @@ plot_publication_counts_and_retractions <- function(publication_counts,
                                                     highlight_countries = NULL,
                                                     highlight_colour = "red",
                                                     show_ratio = FALSE,
+                                                    show_counts = FALSE,
                                                     title = "Published documents and retractions per country") {
   if (!"total_papers" %in% names(publication_counts)) {
     require_columns(publication_counts, c("Country", "Year", "Documents"),
@@ -1091,6 +1094,19 @@ plot_publication_counts_and_retractions <- function(publication_counts,
                 size = 3, hjust = 0.5)
     }
   }
+  # Document counts inside the documents bars, ending before their right
+  # end. ggplotly() ignores hjust, so each label is centred at the bar end
+  # divided by a factor that grows with the label's length: on the log
+  # scale, about 0.1 decades per character of half its width plus one of gap
+  count_labels <- function() {
+    if (show_counts) {
+      labels <- scales::comma(counts$total_papers)
+      geom_text(data = mutate(counts, label = labels,
+                              x = total_papers / 10^(0.1 * (nchar(labels) / 2 + 1))),
+                aes(x = x, y = y, label = label),
+                size = 3, hjust = 0.5)
+    }
+  }
   # One layer per kind of bar and colour, with a fixed fill so that the bars
   # are left out of the legend. Bars start at 1, as 0 is not on a log scale.
   # Layers without rows are skipped, as ggplotly() fails on empty layers
@@ -1117,6 +1133,7 @@ plot_publication_counts_and_retractions <- function(publication_counts,
     bars(filter(retracted, !highlighted), "retractions", 0.2, colour) +
     bars(filter(retracted, highlighted), "retractions", 0.2, highlight_colour) +
     ratio_labels() +
+    count_labels() +
     scale_fill_manual(values = c(Documents = "grey80", Retractions = "grey45")) +
     scale_x_log10(labels = scales::label_comma(),
                   breaks = scales::breaks_log(n = 8)) +

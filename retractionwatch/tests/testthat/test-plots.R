@@ -886,3 +886,25 @@ test_that("plot_ai_ts() can plot a single scenario", {
   expect_s3_class(both$facet, "FacetWrap")
   expect_error(plot_ai_ts(data, scenario = "Nope"), "Unknown scenario: Nope")
 })
+
+test_that("plot_publication_counts_and_retractions() can write the document counts", {
+  publications <- tibble::tibble(Country = c("A", "B"), total_papers = c(3000, 2500000))
+  retractions <- tibble::tibble(`Record ID` = 1:2, Country = c("A", "B"),
+                                publication_year = 2020)
+
+  p <- plot_publication_counts_and_retractions(publications, retractions, show_counts = TRUE)
+  text_layers <- which(vapply(p$layers, function(l) inherits(l$geom, "GeomText"), logical(1)))
+  expect_length(text_layers, 1)
+  text <- ggplot2::ggplot_build(p)$data[[text_layers]]
+  expect_equal(text$label, c("3,000", "2,500,000"))
+  # Inside the bars: each label is centred before the end of its bar
+  expect_true(all(10^text$x < c(3000, 2500000)))
+  expect_s3_class(plotly::ggplotly(p, tooltip = "text"), "plotly")
+
+  # With the ratios too, and none by default
+  both <- plot_publication_counts_and_retractions(publications, retractions,
+                                                  show_counts = TRUE, show_ratio = TRUE)
+  expect_equal(sum(vapply(both$layers, function(l) inherits(l$geom, "GeomText"), logical(1))), 2)
+  plain <- plot_publication_counts_and_retractions(publications, retractions)
+  expect_false(any(vapply(plain$layers, function(l) inherits(l$geom, "GeomText"), logical(1))))
+})
