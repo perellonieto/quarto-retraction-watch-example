@@ -10,11 +10,14 @@ autorange_axes(widget)
 \item{widget}{A plotly figure, e.g. the output of \code{\link[plotly:ggplotly]{plotly::ggplotly()}}.}
 }
 \value{
-The plotly figure with every axis autoranged.
+The plotly figure with every axis autoranged and one legend entry
+per group.
 }
 \description{
 \code{\link[plotly:ggplotly]{plotly::ggplotly()}} creates one axis per facet row/column (\code{xaxis},
 \code{xaxis2}, \code{yaxis}, \code{yaxis2}, ...), so \code{layout(xaxis = ..., yaxis = ...)}
 only affects the first ones. This sets \code{autorange} on all of them, so
-every subplot rescales when traces are toggled in the legend.
+every subplot rescales when traces are toggled in the legend. It also
+merges the legend entries that ggplotly() repeats for every facet, see
+\code{\link[=merge_facet_legends]{merge_facet_legends()}}.
 }

@@ -26,16 +26,88 @@ plot_retraction_rates <- function(retraction_rates, year_limits = c(2000, 2023))
 #' [plotly::ggplotly()] creates one axis per facet row/column (`xaxis`,
 #' `xaxis2`, `yaxis`, `yaxis2`, ...), so `layout(xaxis = ..., yaxis = ...)`
 #' only affects the first ones. This sets `autorange` on all of them, so
-#' every subplot rescales when traces are toggled in the legend.
+#' every subplot rescales when traces are toggled in the legend. It also
+#' merges the legend entries that ggplotly() repeats for every facet, see
+#' [merge_facet_legends()].
 #'
 #' @param widget A plotly figure, e.g. the output of [plotly::ggplotly()].
-#' @return The plotly figure with every axis autoranged.
+#' @return The plotly figure with every axis autoranged and one legend entry
+#'   per group.
 #' @export
 autorange_axes <- function(widget) {
-  widget <- plotly::plotly_build(widget)
+  widget <- merge_facet_legends(widget)
   axes <- grep("^[xy]axis[0-9]*$", names(widget$x$layout), value = TRUE)
   for (axis in axes) {
     widget$x$layout[[axis]]$autorange <- TRUE
+  }
+  widget
+}
+
+#' Merge the legend entries that ggplotly() repeats for every facet
+#'
+#' With ggplot2 4 and [plotly::ggplotly()], a faceted plot gets one legend
+#' entry per group and panel, named like `"(United Kingdom,1)"`,
+#' `"(United Kingdom,2)"`, ..., so a plot with 4 panels and 3 groups has 12
+#' entries. This renames every trace to its group (`"United Kingdom"`), puts
+#' all the traces of a group in the same legend group, so that clicking the
+#' entry shows or hides the group in every panel, and shows each group once
+#' in the legend.
+#'
+#' @param widget A plotly figure, e.g. the output of [plotly::ggplotly()].
+#' @return The plotly figure with one legend entry per group.
+#' @export
+merge_facet_legends <- function(widget) {
+  widget <- plotly::plotly_build(widget)
+  names <- vapply(widget$x$data, function(trace) {
+    if (is.character(trace$name) && length(trace$name) == 1) trace$name else NA_character_
+  }, character(1))
+  per_panel <- grepl("^\\(.*,[0-9]+\\)$", names)
+  groups <- sub("^\\((.*),[0-9]+\\)$", "\\1", names)
+  # Only names repeated with different panel numbers are merged, so that
+  # other names in parentheses are left alone
+  repeated <- groups[per_panel][duplicated(groups[per_panel])]
+  merged <- which(per_panel & groups %in% repeated)
+  # The legend entry of each group comes from a line or point trace rather
+  # than from a filled band (e.g. a confidence ribbon), so that its key shows
+  # the line colour
+  filled <- vapply(widget$x$data, function(trace) {
+    !is.null(trace$fill) && !identical(trace$fill, "none")
+  }, logical(1))
+  for (group in unique(groups[merged])) {
+    in_group <- merged[groups[merged] == group]
+    candidates <- c(in_group[!filled[in_group]], in_group[filled[in_group]])
+    for (i in in_group) {
+      widget$x$data[[i]]$name <- group
+      widget$x$data[[i]]$legendgroup <- group
+      widget$x$data[[i]]$showlegend <- i == candidates[1]
+    }
+  }
+
+  # Bands left out of the legend (e.g. with guides(fill = "none")) have no
+  # name: they join the legend group of the line with their colour, so that
+  # clicking a legend entry also shows or hides its bands
+  rgb <- function(colour) {
+    if (!is.character(colour) || length(colour) != 1) return(NA_character_)
+    numbers <- regmatches(colour, gregexpr("[0-9.]+", colour))[[1]]
+    if (length(numbers) < 3) NA_character_ else paste(numbers[1:3], collapse = ",")
+  }
+  line_groups <- list()
+  for (trace in widget$x$data) {
+    if (!is.null(trace$legendgroup) && nzchar(trace$legendgroup)) {
+      key <- rgb(trace$line$color)
+      if (!is.na(key)) line_groups[[key]] <- trace$legendgroup
+    }
+  }
+  for (i in which(filled)) {
+    trace <- widget$x$data[[i]]
+    if (is.null(trace$legendgroup) || !nzchar(trace$legendgroup)) {
+      group <- line_groups[[rgb(trace$fillcolor)]]
+      if (!is.null(group) && !is.na(rgb(trace$fillcolor))) {
+        widget$x$data[[i]]$legendgroup <- group
+        widget$x$data[[i]]$name <- group
+        widget$x$data[[i]]$showlegend <- FALSE
+      }
+    }
   }
   widget
 }
@@ -391,35 +463,60 @@ plot_all_scenarios <- function(dat, x = "ai_retraction_rate_per_100k", ...,
 #' @param year_limits Range of publication years shown.
 #' @param labels Labels of the y axis breaks, e.g. [scales::label_percent()]
 #'   for proportions.
+#' @param scenario Optional scenario(s) to plot, e.g.
+#'   `"All without mass retractions"` (see [default_scenarios()]). All
+#'   scenarios if `NULL`, one panel each. With a single scenario there is one
+#'   panel, titled with the scenario.
 #' @return A ggplot object, with a pseudo-log y axis (see [plot_scenario()])
 #'   so that zeros are shown.
 #' @export
 plot_ai_ts <- function(data, y = "ai_retractions",
                        ylab = "AI Retractions (counts)",
                        year_limits = c(2000, 2025),
-                       labels = scales::label_number(drop0trailing = TRUE, big.mark = ",")) {
+                       labels = scales::label_number(drop0trailing = TRUE, big.mark = ","),
+                       scenario = NULL) {
+  if (!is.null(scenario)) {
+    unknown <- setdiff(scenario, data$scenario)
+    if (length(unknown) > 0) {
+      stop("Unknown scenario: ", paste(unknown, collapse = ", "),
+           ". Available scenarios: ", paste(unique(data$scenario), collapse = ", "))
+    }
+    data <- data[data$scenario %in% scenario, ]
+  }
   data <- filter(data, publication_year >= year_limits[1],
                  publication_year <= year_limits[2])
   sigma <- default_sigma(data[[y]])
   lower <- paste0(y, "_lower")
   upper <- paste0(y, "_upper")
 
-  p <- ggplot(data, aes(publication_year, .data[[y]], colour = country_class))
-  if (all(c(lower, upper) %in% names(data))) {
-    p <- p + geom_ribbon(aes(ymin = .data[[lower]], ymax = .data[[upper]],
-                             fill = country_class),
-                         colour = NA, alpha = 0.15)
+  # The bands are drawn after the lines, as ggplotly() builds the legend from
+  # the first layer and the legend should show the lines
+  bands <- if (all(c(lower, upper) %in% names(data))) {
+    geom_ribbon(aes(ymin = .data[[lower]], ymax = .data[[upper]],
+                    fill = country_class),
+                colour = NA, alpha = 0.15)
   }
-  p +
+  # One panel per scenario, or a single panel titled with its scenario
+  panels <- if (length(scenario) == 1) {
+    labs(title = scenario)
+  } else {
+    facet_wrap(~scenario, ncol = 2)
+  }
+  ggplot(data, aes(publication_year, .data[[y]], colour = country_class)) +
     geom_line() +
     geom_point() +
-    facet_wrap(~scenario, ncol = 2) +
+    bands +
+    panels +
     scale_x_continuous(
       limits = year_limits,
       breaks = seq(year_limits[1], year_limits[2], by = 5)
     ) +
     scale_y_continuous(trans = scales::pseudo_log_trans(sigma = sigma, base = 10),
                        breaks = pseudo_log_breaks(sigma), labels = labels) +
+    # The bands have no legend of their own: with both colour and fill in the
+    # legend, ggplotly() names the entries "(Other OECD,1)" instead of
+    # "Other OECD"
+    guides(fill = "none") +
     labs(y = ylab, x = "Year", colour = NULL, fill = NULL) +
     theme_bw()
 }
@@ -534,6 +631,14 @@ plot_retraction_reasons_over_time <- function(retraction_data,
 #' their difference: one colour per reason, with a solid line for `data_a`
 #' and a dotted line for `data_b`.
 #'
+#' With `create_subplots = TRUE`, each reason gets its own panel, one per
+#' row. The panels share the x axis (labelled only in the bottom panel) and
+#' the y axis title, and each has its own y range, so that rare reasons are
+#' readable too. Each reason keeps the colour it has with
+#' `create_subplots = FALSE`, and as the panel titles name the reasons there
+#' is no legend (with `show_separated = TRUE`, the title says which line
+#' type is each dataset).
+#'
 #' With `show_confidence_intervals = TRUE`, shaded bands show the confidence
 #' interval of each yearly value. Each proportion gets its exact
 #' (Clopper-Pearson) binomial interval from [binomial_ci()]. The difference
@@ -548,6 +653,14 @@ plot_retraction_reasons_over_time <- function(retraction_data,
 #' @param labels Names of the two datasets used in the axis label and title.
 #' @param show_separated If `TRUE`, plots the yearly proportion of each
 #'   dataset rather than their difference.
+#' @param create_subplots If `TRUE`, plots each reason in its own panel, one
+#'   per row, with a shared x axis and y axis title.
+#' @param reason_labels Where the reason of each panel is written when
+#'   `create_subplots = TRUE`: `"top"` (the default) as the panel title, or
+#'   `"right"` to the right of the panel, like a legend, wrapped over several
+#'   lines to save horizontal space.
+#' @param reason_width Maximum number of characters per line of the reasons
+#'   with `reason_labels = "right"`.
 #' @param show_confidence_intervals If `TRUE`, draws the confidence interval
 #'   of each yearly proportion (or difference) as a shaded band.
 #' @param conf_level Confidence level of the intervals.
@@ -566,8 +679,12 @@ plot_reason_proportion_differences <- function(data_a,
                                                year_limits = NULL,
                                                min_retractions_per_year = 0,
                                                show_separated = FALSE,
+                                               create_subplots = FALSE,
+                                               reason_labels = c("top", "right"),
+                                               reason_width = 20,
                                                show_confidence_intervals = FALSE,
                                                conf_level = 0.95) {
+  reason_labels <- match.arg(reason_labels)
   differences <- yearly_reason_proportion_differences(
     data_a, data_b, reasons_list, year_col, year_limits,
     min_retractions_per_year
@@ -587,6 +704,33 @@ plot_reason_proportion_differences <- function(data_a,
       geom_ribbon(aes(ymin = lower, ymax = upper, fill = Reason),
                   alpha = 0.15, colour = NA)
     }
+  }
+
+  # With create_subplots, one reason per row, sharing the x axis (labelled
+  # only in the bottom panel) and the y axis title, each with its own y range.
+  # Each reason keeps the colour it has in the single panel; the panel titles
+  # name the reasons, so the legend is left out (ggplotly() would also repeat
+  # it for every panel)
+  subplots <- function() {
+    if (!create_subplots) {
+      return(NULL)
+    }
+    if (reason_labels == "top") {
+      return(list(facet_wrap(~Reason, ncol = 1, scales = "free_y"),
+                  theme(legend.position = "none")))
+    }
+    # Reasons to the right of each panel, wrapped to `reason_width`
+    # characters per line and written horizontally, like a legend. ggplotly()
+    # does not leave room for them, so the right margin is widened to fit the
+    # longest line
+    lines <- unlist(strsplit(stringr::str_wrap(unique(differences$Reason), reason_width), "\n"))
+    longest <- max(nchar(lines), 0)
+    list(facet_grid(Reason ~ ., scales = "free_y",
+                    labeller = label_wrap_gen(width = reason_width)),
+         theme(legend.position = "none",
+               strip.background = element_blank(),
+               strip.text.y = element_text(angle = 0, hjust = 0),
+               plot.margin = margin(5.5, 5.5 + 4.5 * longest, 5.5, 5.5)))
   }
 
   if (show_separated) {
@@ -615,7 +759,8 @@ plot_reason_proportion_differences <- function(data_a,
           title = paste0("Yearly proportions of retraction reasons: ",
                          labels[1], " (solid) vs ", labels[2], " (dotted)")
         ) +
-        theme_bw()
+        theme_bw() +
+        subplots()
     )
   }
 
@@ -633,7 +778,8 @@ plot_reason_proportion_differences <- function(data_a,
       title = paste0("Difference in yearly proportions of retraction reasons: ",
                      labels[1], " vs ", labels[2])
     ) +
-    theme_bw()
+    theme_bw() +
+    subplots()
 }
 
 #' Forest plot of the proportions of retraction reasons in two datasets
@@ -781,7 +927,7 @@ plot_reason_proportions_across_groups_by_year <- function(proportions,
     scale_y_continuous(labels = scales::label_percent()) +
     labs(
       title = if (is.null(title)) {
-        paste("Average proportion of retractions per reason across",
+        paste("Average proportion of retractions per reason across\n",
               group_label)
       } else {
         title
@@ -1861,7 +2007,7 @@ plot_reason_proportions_boxplot <- function(retraction_data,
                   if (n_groups == 1) tolower(group_col) else paste0(group_name, "s"))
   if (length(highlight) > 0) {
     # ggplotly() drops subtitles, so the highlighted groups go in the title
-    title <- paste0(title, " (", highlight_colour, " diamond",
+    title <- paste0(title, "\n(", highlight_colour, " diamond",
                     if (length(highlight) > 1) "s", ": ",
                     paste(highlight, collapse = ", "), ")")
   }

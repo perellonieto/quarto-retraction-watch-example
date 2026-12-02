@@ -13,6 +13,9 @@ plot_reason_proportion_differences(
   year_limits = NULL,
   min_retractions_per_year = 0,
   show_separated = FALSE,
+  create_subplots = FALSE,
+  reason_labels = c("top", "right"),
+  reason_width = 20,
   show_confidence_intervals = FALSE,
   conf_level = 0.95
 )
@@ -35,6 +38,17 @@ as their top reasons are dominated by noise.}
 
 \item{show_separated}{If \code{TRUE}, plots the yearly proportion of each
 dataset rather than their difference.}
+
+\item{create_subplots}{If \code{TRUE}, plots each reason in its own panel, one
+per row, with a shared x axis and y axis title.}
+
+\item{reason_labels}{Where the reason of each panel is written when
+\code{create_subplots = TRUE}: \code{"top"} (the default) as the panel title, or
+\code{"right"} to the right of the panel, like a legend, wrapped over several
+lines to save horizontal space.}
+
+\item{reason_width}{Maximum number of characters per line of the reasons
+with \code{reason_labels = "right"}.}
 
 \item{show_confidence_intervals}{If \code{TRUE}, draws the confidence interval
 of each yearly proportion (or difference) as a shaded band.}
@@ -61,6 +75,14 @@ shown.
 With \code{show_separated = TRUE}, the two proportions are plotted instead of
 their difference: one colour per reason, with a solid line for \code{data_a}
 and a dotted line for \code{data_b}.
+
+With \code{create_subplots = TRUE}, each reason gets its own panel, one per
+row. The panels share the x axis (labelled only in the bottom panel) and
+the y axis title, and each has its own y range, so that rare reasons are
+readable too. Each reason keeps the colour it has with
+\code{create_subplots = FALSE}, and as the panel titles name the reasons there
+is no legend (with \code{show_separated = TRUE}, the title says which line
+type is each dataset).
 
 With \code{show_confidence_intervals = TRUE}, shaded bands show the confidence
 interval of each yearly value. Each proportion gets its exact

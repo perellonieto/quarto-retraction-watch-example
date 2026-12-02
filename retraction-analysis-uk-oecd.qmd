@@ -340,6 +340,32 @@ knitr::kable(filtered_reasons %>%
 selected_reasons_uk_vs_top_10_oecd <- filtered_reasons$flag
 ```
 
+I am adding the "Computer-Aided/Generated Content" reason to the list of reasons to compare between the UK and the top 10 OECD countries.
+
+```{r}
+ai_reasons <- c("Computer-Aided Content or Computer-Generated Content")
+filtered_reasons_augmented <- reasons_compare_results %>%
+  filter(period == "Post-2017", 
+         (p_adj_filtered < alpha & !low_count) | (flag %in% ai_reasons))
+
+print(filtered_reasons_augmented$flag)
+
+knitr::kable(filtered_reasons_augmented %>%
+  select(Reason = flag,
+         Prop.UK = `proportion_United Kingdom`,
+         `Prop.Other OECD` = `proportion_Other OECD`,
+         `p-value` = p_value,
+         `p-adj` = p_adj,
+         `p-adj-filtered` = p_adj_filtered) %>%
+  # p_adj_filtered is NA for low-count reasons, which are left out of its
+  # adjustment (see flag_low_counts())
+  mutate(across(c(`p-value`, `p-adj`, `p-adj-filtered`),
+                ~ if_else(is.na(.x), "low count", formatC(.x, format = "e", digits = 1))),
+         across(starts_with("Prop."), ~ scales::percent(.x, accuracy = 0.1))),
+  align = "lrrrrr"
+)
+```
+
 
 ## The UK and all the OECD countries
 
@@ -498,6 +524,10 @@ The total number of retractions per year considers papers that have the specific
 retraction_ai_prop_ts <- compute_ai_proportion_ts(retraction_data)
 checkpoint(retraction_ai_prop_ts, "08_retraction_ai_prop_ts")
 autorange_axes(ggplotly(plot_ai_ts(retraction_ai_prop_ts, "prop_ai", "AI Retractions (proportion, 95% CI)", labels = scales::label_percent(drop0trailing = TRUE))))
+```
+```{r}
+ggplotly(plot_ai_ts(retraction_ai_prop_ts, "prop_ai", "Computer-Aided/Generated Content \n Retractions (proportion, 95% CI)", scenario = c("All without mass retractions")))
+## update
 ```
 
 # Looking for interactions with is_international flag (UK only)
@@ -687,6 +717,35 @@ ggplotly(plot_reason_proportion_differences(
   labels = c("UK", "Other Top 10 OECD"),
   year_limits = year_limits,
   show_confidence_intervals = TRUE))
+```
+
+Separate each reason in a different subplot
+
+```{r}
+ggplotly(plot_reason_proportion_differences(
+  retraction_data_uk_nomass,
+  retraction_data_oecd_nomass |> 
+    filter(Country %in% top_10_oecd_countries_by_documents$Country),
+  reasons_list = selected_reasons_uk_vs_top_10_oecd,
+  labels = c("UK", "Other Top 10 OECD"),
+  year_limits = year_limits,
+  show_confidence_intervals = TRUE,
+  create_subplots = TRUE), height = 600)
+```
+
+The same figure but with the reason labels on the right
+
+```{r}
+ggplotly(plot_reason_proportion_differences(
+  retraction_data_uk_nomass,
+  retraction_data_oecd_nomass |> 
+    filter(Country %in% top_10_oecd_countries_by_documents$Country),
+  reasons_list = selected_reasons_uk_vs_top_10_oecd,
+  labels = c("UK", "Other Top 10 OECD"),
+  year_limits = year_limits,
+  show_confidence_intervals = TRUE,
+  create_subplots = TRUE,
+  reason_labels = "right"), height = 600)
 ```
 
 Show the expected difference in proportion of retractions and error bars per year.
@@ -920,4 +979,5 @@ top_10_oecd_countries_by_documents$Country, selected_reasons_uk_vs_top_10_oecd,
                                          year_col = publication_year_col,
                                          highlight = "United Kingdom"),
          tooltip = "text")
+         # recalculate
 ```

@@ -9,7 +9,8 @@ plot_ai_ts(
   y = "ai_retractions",
   ylab = "AI Retractions (counts)",
   year_limits = c(2000, 2025),
-  labels = scales::label_number(drop0trailing = TRUE, big.mark = ",")
+  labels = scales::label_number(drop0trailing = TRUE, big.mark = ","),
+  scenario = NULL
 )
 }
 \arguments{
@@ -25,6 +26,11 @@ plot_ai_ts(
 
 \item{labels}{Labels of the y axis breaks, e.g. \code{\link[scales:label_percent]{scales::label_percent()}}
 for proportions.}
+
+\item{scenario}{Optional scenario(s) to plot, e.g.
+\code{"All without mass retractions"} (see \code{\link[=default_scenarios]{default_scenarios()}}). All
+scenarios if \code{NULL}, one panel each. With a single scenario there is one
+panel, titled with the scenario.}
 }
 \value{
 A ggplot object, with a pseudo-log y axis (see \code{\link[=plot_scenario]{plot_scenario()}})

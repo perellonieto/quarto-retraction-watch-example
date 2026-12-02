@@ -120,11 +120,11 @@ test_that("plot_reason_proportions_across_groups_by_year() summarises across pub
   expect_equal(data$q25, c(0.2, 0.3))
   expect_equal(data$q75, c(0.4, 0.5))
   expect_equal(data$n_groups, c(3, 3))
-  expect_match(p$labels$title, "across publishers$")
+  expect_match(p$labels$title, "across\\s+publishers$")
 
   by_country <- dplyr::rename(proportions, Country = Publisher)
   expect_match(plot_reason_proportions_across_groups_by_year(by_country)$labels$title,
-               "across countries$")
+               "across\\s+countries$")
   expect_error(plot_reason_proportions_across_groups_by_year(proportions[-1]),
                "Publisher` or `Country")
 })
@@ -745,4 +745,144 @@ test_that("plot_publication_counts_and_retractions() can write the retraction ra
   # No labels by default
   plain <- plot_publication_counts_and_retractions(publications, retractions)
   expect_false(any(vapply(plain$layers, function(l) inherits(l$geom, "GeomText"), logical(1))))
+})
+
+test_that("autorange_axes() shows one legend entry per group of a faceted plot", {
+  # 4 scenarios (panels) and 3 country classes, with confidence bands
+  data <- tidyr::crossing(publication_year = 2015:2020,
+                          country_class = c("United Kingdom", "Other OECD", "Rest of World"),
+                          scenario = paste("Scenario", 1:4)) %>%
+    dplyr::mutate(ai_retractions = publication_year - 2014,
+                  ai_retractions_lower = ai_retractions - 1,
+                  ai_retractions_upper = ai_retractions + 1)
+
+  widget <- autorange_axes(plotly::ggplotly(plot_ai_ts(data, year_limits = c(2015, 2020))))
+  traces <- widget$x$data
+  shown <- vapply(traces, function(t) !identical(t$showlegend, FALSE), logical(1))
+  expect_setequal(vapply(traces[shown], function(t) t$name, ""),
+                  c("United Kingdom", "Other OECD", "Rest of World"))
+  expect_equal(sum(shown), 3)
+  # The entries come from the lines, not from the filled confidence bands
+  expect_true(all(vapply(traces[shown], function(t) is.null(t$fill) || t$fill == "none", logical(1))))
+  # Every trace of a class, in every panel, toggles with its legend entry
+  groups <- unique(vapply(traces, function(t) t$legendgroup, ""))
+  expect_setequal(groups, c("United Kingdom", "Other OECD", "Rest of World"))
+  # Every axis still autoranges
+  axes <- grep("^[xy]axis[0-9]*$", names(widget$x$layout), value = TRUE)
+  expect_true(all(vapply(axes, function(a) isTRUE(widget$x$layout[[a]]$autorange), logical(1))))
+})
+
+test_that("merge_facet_legends() leaves other trace names alone", {
+  widget <- plotly::plot_ly(x = 1:2, y = 1:2, type = "scatter", mode = "lines", name = "(a,b)")
+  merged <- merge_facet_legends(widget)
+  expect_equal(merged$x$data[[1]]$name, "(a,b)")
+})
+
+test_that("plot_reason_proportion_differences() can plot one reason per row", {
+  a <- tibble::tibble(`Record ID` = 1:8, publication_year = rep(2020:2021, 4),
+                      Reason = c("R1;", "R2;", "R1;R3;", "R2;", "R3;", "R1;", "R2;", "R3;"))
+  b <- dplyr::mutate(a, Reason = rev(Reason))
+  reasons <- c("R1", "R2", "R3")
+
+  for (separated in c(TRUE, FALSE)) {
+    single <- plot_reason_proportion_differences(a, b, reasons, labels = c("UK", "OECD"),
+                                                 show_separated = separated,
+                                                 show_confidence_intervals = TRUE)
+    panels <- plot_reason_proportion_differences(a, b, reasons, labels = c("UK", "OECD"),
+                                                 show_separated = separated,
+                                                 create_subplots = TRUE,
+                                                 show_confidence_intervals = TRUE)
+    # One panel per reason, in a single column
+    expect_s3_class(single$facet, "FacetNull")
+    expect_s3_class(panels$facet, "FacetWrap")
+    layout <- ggplot2::ggplot_build(panels)$layout$layout
+    expect_equal(nrow(layout), 3)
+    expect_equal(unique(layout$COL), 1)
+    # Each reason has the same colour as in the single panel, and there is
+    # no legend
+    line_colours <- function(p) {
+      colour_scale <- ggplot2::ggplot_build(p)$plot$scales$get_scales("colour")
+      stats::setNames(colour_scale$map(reasons), reasons)
+    }
+    expect_equal(line_colours(panels), line_colours(single))
+    expect_equal(panels$theme$legend.position, "none")
+    widget <- plotly::plotly_build(plotly::ggplotly(panels))
+    expect_false(widget$x$layout$showlegend)
+  }
+})
+
+test_that("plot_reason_proportion_differences() can write the reasons to the right of the subplots", {
+  a <- tibble::tibble(`Record ID` = 1:6, publication_year = rep(2020:2021, 3),
+                      Reason = c("Concerns/Issues about Referencing/Attributions;",
+                                 "Duplication of/in Image;", "Error in Data;",
+                                 "Duplication of/in Image;", "Error in Data;",
+                                 "Concerns/Issues about Referencing/Attributions;"))
+  b <- dplyr::mutate(a, Reason = rev(Reason))
+  reasons <- c("Concerns/Issues about Referencing/Attributions",
+               "Duplication of/in Image", "Error in Data")
+
+  for (separated in c(TRUE, FALSE)) {
+    p <- plot_reason_proportion_differences(a, b, reasons, show_separated = separated,
+                                            create_subplots = TRUE, reason_labels = "right",
+                                            reason_width = 20)
+    # One row per reason with its label on the right, horizontal and wrapped
+    expect_s3_class(p$facet, "FacetGrid")
+    layout <- ggplot2::ggplot_build(p)$layout$layout
+    expect_equal(nrow(layout), 3)
+    expect_equal(p$theme$strip.text.y$angle, 0)
+    labels <- p$facet$params$labeller(data.frame(Reason = reasons))[[1]]
+    expect_equal(labels[1], "Concerns/Issues\nabout\nReferencing/Attributions")
+    expect_equal(p$theme$legend.position, "none")
+    widget <- plotly::plotly_build(plotly::ggplotly(p))
+    texts <- vapply(widget$x$layout$annotations, function(a) a$text, "")
+    expect_true("Duplication of/in<br />Image" %in% texts)
+  }
+
+  # The reasons are still the panel titles by default
+  top <- plot_reason_proportion_differences(a, b, reasons, create_subplots = TRUE)
+  expect_s3_class(top$facet, "FacetWrap")
+  expect_error(plot_reason_proportion_differences(a, b, reasons, create_subplots = TRUE,
+                                                  reason_labels = "left"))
+})
+
+test_that("plot_ai_ts() can plot a single scenario", {
+  data <- tidyr::crossing(publication_year = 2015:2020,
+                          country_class = c("United Kingdom", "Other OECD"),
+                          scenario = c("All", "All without mass retractions")) %>%
+    dplyr::mutate(ai_retractions = publication_year - 2014,
+                  ai_retractions_lower = ai_retractions - 1,
+                  ai_retractions_upper = ai_retractions + 1)
+
+  p <- plot_ai_ts(data, year_limits = c(2015, 2020), scenario = "All without mass retractions")
+  expect_equal(unique(p$data$scenario), "All without mass retractions")
+  expect_s3_class(p$facet, "FacetNull")
+  expect_equal(p$labels$title, "All without mass retractions")
+  expect_s3_class(p$scales$get_scales("y"), "ScaleContinuousPosition")
+  widget <- autorange_axes(plotly::ggplotly(p))
+  shown <- vapply(widget$x$data, function(t) !identical(t$showlegend, FALSE), logical(1))
+  expect_setequal(vapply(widget$x$data[shown], function(t) t$name, ""),
+                  c("United Kingdom", "Other OECD"))
+  # The legend shows the lines, not the confidence bands
+  expect_true(all(vapply(widget$x$data[shown],
+                         function(t) is.null(t$fill) || t$fill == "none", logical(1))))
+
+  # Plain ggplotly() shows the class names, without "(Other OECD,1)"
+  plain <- plotly::plotly_build(plotly::ggplotly(p))
+  shown <- vapply(plain$x$data, function(t) !identical(t$showlegend, FALSE), logical(1))
+  expect_setequal(vapply(plain$x$data[shown], function(t) t$name, ""),
+                  c("United Kingdom", "Other OECD"))
+
+  # Without a scenario, one panel per scenario as before
+  all <- plot_ai_ts(data, year_limits = c(2015, 2020))
+  plain_all <- plotly::plotly_build(plotly::ggplotly(all))
+  shown <- vapply(plain_all$x$data, function(t) !identical(t$showlegend, FALSE), logical(1))
+  expect_setequal(vapply(plain_all$x$data[shown], function(t) t$name, ""),
+                  c("United Kingdom", "Other OECD"))
+  expect_s3_class(all$facet, "FacetWrap")
+  expect_equal(length(unique(all$data$scenario)), 2)
+  # Several scenarios are faceted too
+  both <- plot_ai_ts(data, year_limits = c(2015, 2020),
+                     scenario = c("All", "All without mass retractions"))
+  expect_s3_class(both$facet, "FacetWrap")
+  expect_error(plot_ai_ts(data, scenario = "Nope"), "Unknown scenario: Nope")
 })
