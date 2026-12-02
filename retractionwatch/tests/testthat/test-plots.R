@@ -568,7 +568,8 @@ test_that("plot_reason_proportion_differences() can show binomial confidence int
 
   p <- plot_reason_proportion_differences(a, b, reasons_list = "R1",
                                           labels = c("A", "B"),
-                                          show_confidence_intervals = TRUE)
+                                          show_confidence_intervals = TRUE,
+                                          interval_method = "clopper-pearson")
   expect_true(any(vapply(p$layers, function(l) inherits(l$geom, "GeomRibbon"), logical(1))))
   expect_equal(p$data$lower_a, ci_a$lower)
   expect_equal(p$data$upper_b, ci_b$upper)
@@ -580,7 +581,8 @@ test_that("plot_reason_proportion_differences() can show binomial confidence int
   separated <- plot_reason_proportion_differences(a, b, reasons_list = "R1",
                                                   labels = c("A", "B"),
                                                   show_separated = TRUE,
-                                                  show_confidence_intervals = TRUE)
+                                                  show_confidence_intervals = TRUE,
+                                                  interval_method = "clopper-pearson")
   data <- dplyr::arrange(separated$data, group)
   expect_equal(data$lower, c(ci_a$lower, ci_b$lower))
   expect_equal(data$upper, c(ci_a$upper, ci_b$upper))
@@ -907,4 +909,71 @@ test_that("plot_publication_counts_and_retractions() can write the document coun
   expect_equal(sum(vapply(both$layers, function(l) inherits(l$geom, "GeomText"), logical(1))), 2)
   plain <- plot_publication_counts_and_retractions(publications, retractions)
   expect_false(any(vapply(plain$layers, function(l) inherits(l$geom, "GeomText"), logical(1))))
+})
+
+test_that("plot_reason_proportion_differences() can write the counts of each point", {
+  # 2020: R1 in 2 of 4 papers of `a` and 1 of 4 of `b`
+  a <- tibble::tibble(`Record ID` = 1:4, publication_year = 2020,
+                      Reason = c("R1;", "R1;R2;", "R2;", "R3;"))
+  b <- tibble::tibble(`Record ID` = 1:4, publication_year = 2020,
+                      Reason = c("R1;", "R3;", "R3;", "R3;"))
+
+  for (separated in c(FALSE, TRUE)) {
+    p <- plot_reason_proportion_differences(a, b, c("R1", "R2"), labels = c("UK", "OECD"),
+                                            show_separated = separated,
+                                            create_subplots = TRUE, show_counts = TRUE,
+                                            show_confidence_intervals = TRUE,
+                                            group_colours = c("red", "blue"))
+    text <- Filter(function(l) inherits(l$geom, "GeomText"), p$layers)
+    expect_length(text, 2)
+    # Group A above group B, each in its colour
+    a_labels <- dplyr::arrange(text[[1]]$data, Reason)
+    b_labels <- dplyr::arrange(text[[2]]$data, Reason)
+    expect_equal(paste(a_labels$n_a, a_labels$total_a, sep = "/"), c("2/4", "2/4"))
+    expect_equal(paste(b_labels$n_b, b_labels$total_b, sep = "/"), c("1/4", "0/4"))
+    expect_equal(c(text[[1]]$aes_params$colour, text[[2]]$aes_params$colour), c("red", "blue"))
+    top <- if (separated) pmax(a_labels$upper_a, a_labels$upper_b) else a_labels$upper
+    expect_true(all(b_labels$label_y_b > top))
+    expect_true(all(a_labels$label_y > b_labels$label_y_b))
+    # The group names in the title have the same colours
+    expect_match(p$labels$title, "<span style='color:red'>UK</span>", fixed = TRUE)
+    expect_match(p$labels$title, "<span style='color:blue'>OECD</span>", fixed = TRUE)
+    expect_s3_class(plotly::ggplotly(p), "plotly")
+  }
+
+  expect_error(plot_reason_proportion_differences(a, b, "R1", show_counts = TRUE),
+               "requires `create_subplots = TRUE`")
+  plain <- plot_reason_proportion_differences(a, b, "R1", labels = c("UK", "OECD"),
+                                              create_subplots = TRUE)
+  expect_false(any(vapply(plain$layers, function(l) inherits(l$geom, "GeomText"), logical(1))))
+  expect_false(grepl("<span", plain$labels$title, fixed = TRUE))
+})
+
+test_that("plot_reason_proportion_differences() uses Newcombe's Wilson interval by default", {
+  # Group A: 2 of 25 papers cite R1; group B: 7 of 77. Reference values from
+  # Newcombe's (1998) method 10, as given by online calculators
+  a <- tibble::tibble(`Record ID` = 1:25, publication_year = 2020,
+                      Reason = c(rep("R1;", 2), rep("R2;", 23)))
+  b <- tibble::tibble(`Record ID` = 1:77, publication_year = 2020,
+                      Reason = c(rep("R1;", 7), rep("R2;", 70)))
+
+  p <- plot_reason_proportion_differences(a, b, "R1", show_confidence_intervals = TRUE)
+  expect_equal(round(p$data$difference, 4), -0.0109)
+  expect_equal(round(c(p$data$lower, p$data$upper), 4), c(-0.1137, 0.1649))
+  # The Wilson intervals of each group
+  expect_equal(round(c(p$data$lower_a, p$data$upper_a), 4), c(0.0222, 0.2497))
+
+  # The exact intervals give a wider interval of the difference
+  exact <- plot_reason_proportion_differences(a, b, "R1", show_confidence_intervals = TRUE,
+                                              interval_method = "clopper-pearson")
+  expect_equal(round(c(exact$data$lower, exact$data$upper), 4), c(-0.1230, 0.1772))
+  expect_error(plot_reason_proportion_differences(a, b, "R1", interval_method = "wald"))
+})
+
+test_that("wilson_ci() gives Wilson score intervals", {
+  ci <- wilson_ci(c(0, 2, 25, 0), c(25, 25, 25, 0))
+  expect_equal(ci$lower[1], 0)
+  expect_equal(ci$upper[3], 1)
+  expect_equal(round(c(ci$lower[2], ci$upper[2]), 4), c(0.0222, 0.2497))
+  expect_true(is.na(ci$lower[4]) && is.na(ci$upper[4]))
 })

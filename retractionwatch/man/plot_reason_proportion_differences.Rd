@@ -17,6 +17,9 @@ plot_reason_proportion_differences(
   reason_labels = c("top", "right"),
   reason_width = 20,
   show_confidence_intervals = FALSE,
+  show_counts = FALSE,
+  group_colours = c("#d7301f", "#2171b5"),
+  interval_method = c("wilson", "clopper-pearson"),
   conf_level = 0.95
 )
 }
@@ -53,6 +56,21 @@ with \code{reason_labels = "right"}.}
 \item{show_confidence_intervals}{If \code{TRUE}, draws the confidence interval
 of each yearly proportion (or difference) as a shaded band.}
 
+\item{show_counts}{If \code{TRUE} (requires \code{create_subplots = TRUE}), writes
+above each year's upper confidence bound the papers citing the reason
+and all the papers retracted that year (\code{n/total}), for \code{data_a} on the
+first line and \code{data_b} on the second, each in its colour from
+\code{group_colours}. The group names in the titles get the same colours
+(as HTML, shown by \code{\link[plotly:ggplotly]{plotly::ggplotly()}}; a static ggplot prints the
+tags).}
+
+\item{group_colours}{Colours of the counts and names of \code{data_a} and
+\code{data_b} with \code{show_counts = TRUE}.}
+
+\item{interval_method}{Interval of each proportion, also used to build
+Newcombe's interval of the difference: \code{"wilson"} (the default, as in
+Newcombe's original method) or \code{"clopper-pearson"} (exact, wider).}
+
 \item{conf_level}{Confidence level of the intervals.}
 }
 \value{
@@ -85,8 +103,11 @@ is no legend (with \code{show_separated = TRUE}, the title says which line
 type is each dataset).
 
 With \code{show_confidence_intervals = TRUE}, shaded bands show the confidence
-interval of each yearly value. Each proportion gets its exact
-(Clopper-Pearson) binomial interval from \code{\link[=binomial_ci]{binomial_ci()}}. The difference
-gets Newcombe's interval, which combines the binomial intervals of the
-two proportions: from \code{difference - sqrt((proportion_a - lower_a)^2 + (upper_b - proportion_b)^2)} to \code{difference + sqrt((upper_a - proportion_a)^2 + (proportion_b - lower_b)^2)}.
+interval of each yearly value. Each proportion gets a binomial interval:
+Wilson's score interval by default, or the exact Clopper-Pearson interval
+of \code{\link[=binomial_ci]{binomial_ci()}} with \code{interval_method = "clopper-pearson"}, which is
+wider. The difference gets Newcombe's interval, which combines the
+intervals of the two proportions: from \code{difference - sqrt((proportion_a - lower_a)^2 + (upper_b - proportion_b)^2)} to \code{difference + sqrt((upper_a - proportion_a)^2 + (proportion_b - lower_b)^2)}. With Wilson intervals
+this is Newcombe's (1998) method 10, the one usually meant by "Newcombe
+interval".
 }

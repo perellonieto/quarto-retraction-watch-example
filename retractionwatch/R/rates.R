@@ -130,6 +130,19 @@ poisson_ci <- function(count, conf_level = 0.95) {
        upper = stats::qgamma(1 - alpha / 2, count + 1))
 }
 
+# Wilson score confidence interval for a proportion; NA when the number of
+# trials is 0. Narrower than the exact interval, with coverage closer to the
+# nominal level, and the one Newcombe's interval for a difference of two
+# proportions is built from (Newcombe 1998, method 10)
+wilson_ci <- function(successes, trials, conf_level = 0.95) {
+  z <- stats::qnorm(1 - (1 - conf_level) / 2)
+  p <- successes / trials
+  centre <- (p + z^2 / (2 * trials)) / (1 + z^2 / trials)
+  half_width <- z * sqrt(p * (1 - p) / trials + z^2 / (4 * trials^2)) / (1 + z^2 / trials)
+  list(lower = if_else(trials > 0, pmax(centre - half_width, 0), NA_real_),
+       upper = if_else(trials > 0, pmin(centre + half_width, 1), NA_real_))
+}
+
 # Exact (Clopper-Pearson) confidence interval for a proportion; NA when the
 # number of trials is 0
 binomial_ci <- function(successes, trials, conf_level = 0.95) {

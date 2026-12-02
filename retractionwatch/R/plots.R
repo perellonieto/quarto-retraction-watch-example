@@ -640,12 +640,15 @@ plot_retraction_reasons_over_time <- function(retraction_data,
 #' type is each dataset).
 #'
 #' With `show_confidence_intervals = TRUE`, shaded bands show the confidence
-#' interval of each yearly value. Each proportion gets its exact
-#' (Clopper-Pearson) binomial interval from [binomial_ci()]. The difference
-#' gets Newcombe's interval, which combines the binomial intervals of the
-#' two proportions: from `difference - sqrt((proportion_a - lower_a)^2 +
-#' (upper_b - proportion_b)^2)` to `difference + sqrt((upper_a -
-#' proportion_a)^2 + (proportion_b - lower_b)^2)`.
+#' interval of each yearly value. Each proportion gets a binomial interval:
+#' Wilson's score interval by default, or the exact Clopper-Pearson interval
+#' of [binomial_ci()] with `interval_method = "clopper-pearson"`, which is
+#' wider. The difference gets Newcombe's interval, which combines the
+#' intervals of the two proportions: from `difference - sqrt((proportion_a -
+#' lower_a)^2 + (upper_b - proportion_b)^2)` to `difference + sqrt((upper_a -
+#' proportion_a)^2 + (proportion_b - lower_b)^2)`. With Wilson intervals
+#' this is Newcombe's (1998) method 10, the one usually meant by "Newcombe
+#' interval".
 #'
 #' @param data_a,data_b Two outputs of [load_retraction_data()], or subsets
 #'   of it (e.g. one per country group).
@@ -661,6 +664,18 @@ plot_retraction_reasons_over_time <- function(retraction_data,
 #'   lines to save horizontal space.
 #' @param reason_width Maximum number of characters per line of the reasons
 #'   with `reason_labels = "right"`.
+#' @param show_counts If `TRUE` (requires `create_subplots = TRUE`), writes
+#'   above each year's upper confidence bound the papers citing the reason
+#'   and all the papers retracted that year (`n/total`), for `data_a` on the
+#'   first line and `data_b` on the second, each in its colour from
+#'   `group_colours`. The group names in the titles get the same colours
+#'   (as HTML, shown by [plotly::ggplotly()]; a static ggplot prints the
+#'   tags).
+#' @param group_colours Colours of the counts and names of `data_a` and
+#'   `data_b` with `show_counts = TRUE`.
+#' @param interval_method Interval of each proportion, also used to build
+#'   Newcombe's interval of the difference: `"wilson"` (the default, as in
+#'   Newcombe's original method) or `"clopper-pearson"` (exact, wider).
 #' @param show_confidence_intervals If `TRUE`, draws the confidence interval
 #'   of each yearly proportion (or difference) as a shaded band.
 #' @param conf_level Confidence level of the intervals.
@@ -683,17 +698,25 @@ plot_reason_proportion_differences <- function(data_a,
                                                reason_labels = c("top", "right"),
                                                reason_width = 20,
                                                show_confidence_intervals = FALSE,
+                                               show_counts = FALSE,
+                                               group_colours = c("#d7301f", "#2171b5"),
+                                               interval_method = c("wilson", "clopper-pearson"),
                                                conf_level = 0.95) {
+  interval_method <- match.arg(interval_method)
+  interval <- if (interval_method == "wilson") wilson_ci else binomial_ci
   reason_labels <- match.arg(reason_labels)
+  if (show_counts && !create_subplots) {
+    stop("`show_counts = TRUE` requires `create_subplots = TRUE`.")
+  }
   differences <- yearly_reason_proportion_differences(
     data_a, data_b, reasons_list, year_col, year_limits,
     min_retractions_per_year
   ) %>%
     mutate(
-      lower_a = binomial_ci(n_a, total_a, conf_level)$lower,
-      upper_a = binomial_ci(n_a, total_a, conf_level)$upper,
-      lower_b = binomial_ci(n_b, total_b, conf_level)$lower,
-      upper_b = binomial_ci(n_b, total_b, conf_level)$upper,
+      lower_a = interval(n_a, total_a, conf_level)$lower,
+      upper_a = interval(n_a, total_a, conf_level)$upper,
+      lower_b = interval(n_b, total_b, conf_level)$lower,
+      upper_b = interval(n_b, total_b, conf_level)$upper,
       # Newcombe's interval for a difference of two proportions
       lower = difference - sqrt((proportion_a - lower_a)^2 + (upper_b - proportion_b)^2),
       upper = difference + sqrt((upper_a - proportion_a)^2 + (proportion_b - lower_b)^2)
@@ -711,6 +734,47 @@ plot_reason_proportion_differences <- function(data_a,
   # Each reason keeps the colour it has in the single panel; the panel titles
   # name the reasons, so the legend is left out (ggplotly() would also repeat
   # it for every panel)
+  # With show_counts, above each year's highest bound: the papers citing the
+  # reason and all the papers retracted that year, in group A (upper line,
+  # in group_colours[1]) and group B (lower line, in group_colours[2]). Each
+  # line is its own label so it can have its own colour. ggplotly() ignores
+  # vjust, so the lines are raised by fractions of each panel's range
+  count_labels <- function() {
+    if (!show_counts) {
+      return(NULL)
+    }
+    top <- if (show_separated) pmax(differences$upper_a, differences$upper_b) else differences$upper
+    bottom <- if (show_separated) pmin(differences$lower_a, differences$lower_b) else differences$lower
+    counts <- differences %>%
+      mutate(top = top, bottom = bottom) %>%
+      group_by(Reason) %>%
+      mutate(range = max(top, na.rm = TRUE) - min(bottom, na.rm = TRUE),
+             label_y_b = top + 0.10 * range,
+             label_y = top + 0.26 * range) %>%
+      ungroup()
+    list(
+      geom_text(data = mutate(counts, label = paste0(n_a, "/", total_a)),
+                aes(x = year, y = label_y, label = label),
+                inherit.aes = FALSE, size = 2.3, colour = group_colours[1]),
+      geom_text(data = mutate(counts, label = paste0(n_b, "/", total_b)),
+                aes(x = year, y = label_y_b, label = label),
+                inherit.aes = FALSE, size = 2.3, colour = group_colours[2])
+    )
+  }
+  # With show_counts, the group names in the titles are coloured like their
+  # counts, so that the titles are the key. The HTML is shown by ggplotly();
+  # a static ggplot prints the tags
+  group_name <- function(i) {
+    if (show_counts) {
+      paste0("<span style='color:", group_colours[i], "'>", labels[i], "</span>")
+    } else {
+      labels[i]
+    }
+  }
+  # The count labels are centred on label_y, so the panels get extra room at
+  # the top for their upper line
+  y_expand <- if (show_counts) expansion(mult = c(0.05, 0.3)) else waiver()
+
   subplots <- function() {
     if (!create_subplots) {
       return(NULL)
@@ -749,7 +813,7 @@ plot_reason_proportion_differences <- function(data_a,
         geom_point(size = 1) +
         ci_band() +
         scale_linetype_manual(values = stats::setNames(c("solid", "dotted"), labels)) +
-        scale_y_continuous(labels = scales::label_percent()) +
+        scale_y_continuous(labels = scales::label_percent(), expand = y_expand) +
         labs(
           x = "Year",
           y = "Proportion of retractions citing the reason",
@@ -757,9 +821,10 @@ plot_reason_proportion_differences <- function(data_a,
           fill = NULL,
           linetype = NULL,
           title = paste0("Yearly proportions of retraction reasons: ",
-                         labels[1], " (solid) vs ", labels[2], " (dotted)")
+                         group_name(1), " (solid) vs ", group_name(2), " (dotted)")
         ) +
         theme_bw() +
+        count_labels() +
         subplots()
     )
   }
@@ -769,16 +834,17 @@ plot_reason_proportion_differences <- function(data_a,
     geom_line() +
     geom_point(size = 1) +
     ci_band() +
-    scale_y_continuous(labels = scales::label_percent()) +
+    scale_y_continuous(labels = scales::label_percent(), expand = y_expand) +
     labs(
       x = "Year",
-      y = paste0("Proportion difference (", labels[1], " - ", labels[2], ")"),
+      y = paste0("Proportion difference (", group_name(1), " - ", group_name(2), ")"),
       colour = NULL,
       fill = NULL,
       title = paste0("Difference in yearly proportions of retraction reasons: ",
-                     labels[1], " vs ", labels[2])
+                     group_name(1), " vs ", group_name(2))
     ) +
     theme_bw() +
+    count_labels() +
     subplots()
 }
 

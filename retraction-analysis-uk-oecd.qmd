@@ -746,7 +746,9 @@ ggplotly(plot_reason_proportion_differences(
   year_limits = year_limits,
   show_confidence_intervals = TRUE,
   create_subplots = TRUE,
-  reason_labels = "right"), height = 600)
+  show_counts = TRUE,
+  reason_labels = "right",
+  interval_method = "wilson"), height = 600)
 ```
 
 Show the expected difference in proportion of retractions and error bars per year.
