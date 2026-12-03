@@ -68,6 +68,7 @@ export(remove_retraction_reasons)
 export(scenario_plot_height)
 export(select_top_retraction_reasons)
 export(significant_reasons_long)
+export(split_colour_linetype_legend)
 export(summarise_logistic_regressor_findings)
 export(top_reasons_overall)
 export(train_logistic_regressor)
@@ -81,6 +82,7 @@ importFrom(readr,
   cols
 )
 importFrom(rlang,
+  "%||%",
   ":=",
   .data
 )

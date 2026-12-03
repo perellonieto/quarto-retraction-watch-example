@@ -4,20 +4,73 @@
 #'
 #' @param retraction_rates Output of [compute_retraction_rates()].
 #' @param year_limits Range of publication years shown.
+#' @param create_subplots If `TRUE` (default), one panel per scenario. If
+#'   `FALSE`, all the scenarios share a single panel: the colour shows the
+#'   country class and the line type the scenario.
+#' @param scenarios Character vector of the scenarios to plot, in the order
+#'   used for the panels or line types. `NULL` (default) plots every scenario
+#'   in `retraction_rates`.
+#' @param column Column of `retraction_rates` to plot on the y axis, e.g.
+#'   `"retraction_rate_per_100k"` (default), `"retraction_percentage"`,
+#'   `"retraction_rate"` or `"retractions"`.
 #' @return A ggplot object.
 #' @export
-plot_retraction_rates <- function(retraction_rates, year_limits = c(2000, 2023)) {
-  ggplot(
-    retraction_rates,
-    aes(publication_year, retraction_rate_per_100k, colour = country_class)
-  ) +
+plot_retraction_rates <- function(retraction_rates, year_limits = c(2000, 2023),
+                                  create_subplots = TRUE, scenarios = NULL,
+                                  column = "retraction_rate_per_100k") {
+  if (!is.character(column) || length(column) != 1 ||
+      !column %in% names(retraction_rates)) {
+    stop("`column` must be one of the columns of `retraction_rates`: ",
+         paste(names(retraction_rates), collapse = ", "))
+  }
+  y_label <- switch(column,
+    retraction_rate_per_100k = "Retractions per 100,000 papers",
+    retraction_percentage = "Percentage of Papers Retracted (%)",
+    retraction_rate = "Retraction rate (fraction of papers)",
+    retractions = "Retractions",
+    total_papers = "Papers",
+    column
+  )
+  if (is.null(scenarios)) {
+    scenarios <- if (is.factor(retraction_rates$scenario)) {
+      levels(droplevels(retraction_rates$scenario))
+    } else {
+      unique(retraction_rates$scenario)
+    }
+  } else {
+    scenarios <- unique(as.character(unlist(scenarios)))
+    unknown <- setdiff(scenarios, retraction_rates$scenario)
+    if (length(unknown) > 0) {
+      stop("Unknown scenario: ", paste(unknown, collapse = ", "),
+           ". Available scenarios: ",
+           paste(unique(retraction_rates$scenario), collapse = ", "))
+    }
+  }
+  retraction_rates <- retraction_rates[retraction_rates$scenario %in% scenarios, ]
+  retraction_rates$scenario <- factor(retraction_rates$scenario, levels = scenarios)
+
+  if (nrow(retraction_rates) == 0) {
+    return(empty_plot("No retraction rates to plot"))
+  }
+
+  if (create_subplots) {
+    mapping <- aes(publication_year, .data[[column]],
+                   colour = country_class)
+    panels <- facet_wrap(~scenario, ncol = 2)
+  } else {
+    mapping <- aes(publication_year, .data[[column]],
+                   colour = country_class, linetype = scenario)
+    panels <- NULL
+  }
+
+  ggplot(retraction_rates, mapping) +
     geom_line() +
-    facet_wrap(~scenario, ncol = 2) +
+    panels +
     scale_x_continuous(
       limits = year_limits,
       breaks = seq(year_limits[1], year_limits[2], by = 5)
     ) +
-    labs(y = "Country class retraction fraction", x = "Year", colour = NULL) +
+    labs(y = y_label, x = "Year", colour = NULL, linetype = NULL) +
     theme_bw()
 }
 
@@ -40,6 +93,82 @@ autorange_axes <- function(widget) {
   for (axis in axes) {
     widget$x$layout[[axis]]$autorange <- TRUE
   }
+  widget
+}
+
+#' Split a ggplotly() legend into a colour legend and a line type legend
+#'
+#' When a ggplot maps both `colour` and `linetype`, [plotly::ggplotly()]
+#' shows a single legend with one entry per combination, named like
+#' `"(United Kingdom,All)"`. This replaces it with two legends: one with a
+#' solid line per colour group (e.g. country class) and another with a black
+#' line per line type group (e.g. scenario). Clicking a colour entry shows or
+#' hides all the lines of that group; the line type entries only describe the
+#' line styles.
+#'
+#' @param widget A plotly figure, e.g. the output of [plotly::ggplotly()] on
+#'   a plot that maps `colour` and `linetype`.
+#' @param colour_title,linetype_title Titles of the two legends.
+#' @return The plotly figure with the two legends.
+#' @export
+split_colour_linetype_legend <- function(widget, colour_title = NULL,
+                                         linetype_title = NULL) {
+  widget <- plotly::plotly_build(widget)
+  traces <- widget$x$data
+  colours <- list()
+  dashes <- list()
+  first_axes <- NULL
+
+  for (i in seq_along(traces)) {
+    name <- traces[[i]]$name
+    if (is.null(name)) next
+    parts <- regmatches(name, regexec("^\\(([^,]*),(.*)\\)$", name))[[1]]
+    if (length(parts) != 3) next
+    colour_group <- parts[2]
+    linetype_group <- sub(",[0-9]+$", "", parts[3])  # drop a facet suffix
+    if (is.null(colours[[colour_group]])) {
+      colours[[colour_group]] <- traces[[i]]$line$color
+    }
+    if (is.null(dashes[[linetype_group]])) {
+      dashes[[linetype_group]] <- traces[[i]]$line$dash
+    }
+    if (is.null(first_axes)) {
+      first_axes <- c(traces[[i]]$xaxis %||% "x", traces[[i]]$yaxis %||% "y")
+    }
+    traces[[i]]$name <- paste0(colour_group, ", ", linetype_group)
+    traces[[i]]$legendgroup <- colour_group
+    traces[[i]]$showlegend <- FALSE
+  }
+  if (length(colours) == 0) return(widget)
+
+  # Legend-only traces: no data, so they draw nothing in the panel
+  legend_trace <- function(name, colour, dash, legend, group) {
+    list(type = "scatter", mode = "lines", x = list(NULL), y = list(NULL),
+         name = name, legend = legend, legendgroup = group, showlegend = TRUE,
+         hoverinfo = "skip", line = list(color = colour, dash = dash),
+         xaxis = first_axes[1], yaxis = first_axes[2])
+  }
+  colour_traces <- lapply(names(colours), function(g) {
+    legend_trace(g, colours[[g]], "solid", "legend", g)
+  })
+  linetype_traces <- lapply(names(dashes), function(g) {
+    legend_trace(g, "black", dashes[[g]], "legend2", paste0("linetype: ", g))
+  })
+  widget$x$data <- c(traces, colour_traces, linetype_traces)
+
+  # Colour legend at the top right, line type legend below it
+  legend <- widget$x$layout$legend %||% list()
+  legend$x <- 1.02
+  legend$xanchor <- "left"
+  legend$y <- 1
+  legend$yanchor <- "top"
+  legend$title <- list(text = colour_title %||% "")
+  legend2 <- legend
+  legend2$y <- max(0, 1 - 0.08 * (length(colours) + 1.5))
+  legend2$title <- list(text = linetype_title %||% "")
+  widget$x$layout$legend <- legend
+  widget$x$layout$legend2 <- legend2
+  widget$x$layout$showlegend <- TRUE
   widget
 }
 

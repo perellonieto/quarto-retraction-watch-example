@@ -977,3 +977,71 @@ test_that("wilson_ci() gives Wilson score intervals", {
   expect_equal(round(c(ci$lower[2], ci$upper[2]), 4), c(0.0222, 0.2497))
   expect_true(is.na(ci$lower[4]) && is.na(ci$upper[4]))
 })
+
+test_that("plot_retraction_rates() facets by scenario or uses line types in one panel", {
+  rates <- tidyr::expand_grid(
+    publication_year = 2000:2002,
+    country_class = c("United Kingdom", "Other OECD"),
+    scenario = c("All", "All without mass retractions", "Domestic")
+  )
+  rates$retraction_rate_per_100k <- seq_len(nrow(rates))
+
+  p <- plot_retraction_rates(rates)
+  expect_s3_class(p$facet, "FacetWrap")
+  expect_null(p$mapping$linetype)
+  expect_equal(levels(p$data$scenario), c("All", "All without mass retractions", "Domestic"))
+
+  p <- plot_retraction_rates(rates, create_subplots = FALSE,
+                             scenarios = c("All without mass retractions", "All"))
+  expect_s3_class(p$facet, "FacetNull")
+  expect_false(is.null(p$mapping$linetype))
+  expect_equal(levels(p$data$scenario), c("All without mass retractions", "All"))
+  expect_setequal(as.character(p$data$scenario), c("All", "All without mass retractions"))
+  expect_no_error(ggplot2::ggplot_build(p))
+
+  expect_error(plot_retraction_rates(rates, scenarios = "Unknown"), "Unknown scenario")
+})
+
+test_that("plot_retraction_rates() plots the requested column", {
+  rates <- tidyr::expand_grid(publication_year = 2000:2002,
+                              country_class = c("United Kingdom", "Other OECD"),
+                              scenario = "All")
+  rates$retraction_rate <- seq_len(nrow(rates)) / 1e5
+  rates$retraction_rate_per_100k <- 1e5 * rates$retraction_rate
+
+  built <- ggplot2::ggplot_build(plot_retraction_rates(rates, column = "retraction_rate"))
+  expect_equal(sort(built$data[[1]]$y), sort(rates$retraction_rate))
+  p <- plot_retraction_rates(rates)
+  expect_equal(sort(ggplot2::ggplot_build(p)$data[[1]]$y), sort(rates$retraction_rate_per_100k))
+  expect_equal(p$labels$y, "Retractions per 100,000 papers")
+
+  expect_error(plot_retraction_rates(rates, column = "missing"), "must be one of")
+})
+
+test_that("split_colour_linetype_legend() shows colours and black line types separately", {
+  rates <- tidyr::expand_grid(publication_year = 2000:2002,
+                              country_class = c("United Kingdom", "Other OECD"),
+                              scenario = c("All", "All without mass retractions"))
+  rates$retraction_rate_per_100k <- seq_len(nrow(rates))
+  widget <- split_colour_linetype_legend(plotly::ggplotly(
+    plot_retraction_rates(rates, create_subplots = FALSE)))
+
+  shown <- Filter(function(t) isTRUE(t$showlegend), widget$x$data)
+  names <- vapply(shown, function(t) t$name, character(1))
+  legends <- vapply(shown, function(t) t$legend, character(1))
+  colours <- vapply(shown, function(t) t$line$color, character(1))
+  dashes <- vapply(shown, function(t) t$line$dash, character(1))
+
+  expect_setequal(names[legends == "legend"], c("United Kingdom", "Other OECD"))
+  expect_setequal(names[legends == "legend2"], c("All", "All without mass retractions"))
+  expect_true(all(colours[legends == "legend2"] == "black"))
+  expect_true(all(dashes[legends == "legend"] == "solid"))
+  expect_setequal(dashes[legends == "legend2"], c("solid", "dash"))
+  expect_false(is.null(widget$x$layout$legend2))
+
+  # The data traces stay, hidden from the legend and grouped by colour
+  data_traces <- Filter(function(t) isFALSE(t$showlegend) && !is.null(t$legendgroup), widget$x$data)
+  expect_length(data_traces, 4)
+  expect_setequal(vapply(data_traces, function(t) t$legendgroup, character(1)),
+                  c("United Kingdom", "Other OECD"))
+})

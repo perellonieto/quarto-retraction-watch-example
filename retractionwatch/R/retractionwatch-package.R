@@ -16,7 +16,7 @@
 #' @import dplyr
 #' @import ggplot2
 #' @importFrom tidyr separate_rows crossing pivot_wider pivot_longer
-#' @importFrom rlang .data :=
+#' @importFrom rlang .data := %||%
 #' @importFrom lubridate mdy
 #' @importFrom stringr str_extract str_trim str_detect
 #' @importFrom tibble tibble tribble as_tibble

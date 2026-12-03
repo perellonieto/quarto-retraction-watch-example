@@ -4,12 +4,30 @@
 \alias{plot_retraction_rates}
 \title{Plot retraction rates per year by country class and scenario}
 \usage{
-plot_retraction_rates(retraction_rates, year_limits = c(2000, 2023))
+plot_retraction_rates(
+  retraction_rates,
+  year_limits = c(2000, 2023),
+  create_subplots = TRUE,
+  scenarios = NULL,
+  column = "retraction_rate_per_100k"
+)
 }
 \arguments{
 \item{retraction_rates}{Output of \code{\link[=compute_retraction_rates]{compute_retraction_rates()}}.}
 
 \item{year_limits}{Range of publication years shown.}
+
+\item{create_subplots}{If \code{TRUE} (default), one panel per scenario. If
+\code{FALSE}, all the scenarios share a single panel: the colour shows the
+country class and the line type the scenario.}
+
+\item{scenarios}{Character vector of the scenarios to plot, in the order
+used for the panels or line types. \code{NULL} (default) plots every scenario
+in \code{retraction_rates}.}
+
+\item{column}{Column of \code{retraction_rates} to plot on the y axis, e.g.
+\code{"retraction_rate_per_100k"} (default), \code{"retraction_percentage"},
+\code{"retraction_rate"} or \code{"retractions"}.}
 }
 \value{
 A ggplot object.

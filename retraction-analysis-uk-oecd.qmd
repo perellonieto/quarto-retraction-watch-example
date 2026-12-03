@@ -288,6 +288,32 @@ checkpoint(retraction_rates, "04_retraction_rates")
 autorange_axes(ggplotly(plot_retraction_rates(retraction_rates)))
 ```
 
+```{r}
+split_colour_linetype_legend(ggplotly(plot_retraction_rates(retraction_rates,
+  create_subplots = FALSE,
+  scenarios = c("All without mass retractions", "All"),
+  column = "retraction_percentage")),
+  colour_title = "Country class", linetype_title = "Scenario")
+```
+
+```{r}
+ggplotly(plot_retraction_rates(retraction_rates,
+  create_subplots = TRUE,
+  scenarios = c("All without mass retractions", "All")))
+```
+
+```{r}
+ggplotly(plot_retraction_rates(retraction_rates,
+  create_subplots = TRUE,
+  scenarios = c("All without mass retractions", "All"),
+  column = "retraction_percentage"))
+
+ggplotly(plot_retraction_rates(retraction_rates,
+  create_subplots = TRUE,
+  scenarios = c("All without mass retractions", "All"),
+  column = "retraction_rate"))
+```
+
 # Applying reasons: United Kingdom vs Other OECD
 
 Statistical comparison of the retraction reasons between the UK and the rest of the OECD **excluding the mass retractions**. The for each period (pre and post 2017) and retraction reason, computes the proportion and count of retractions in the UK and the rest of the OECD, the difference in proportions, a two-sample proportion test p-value and its Benjamini-Hochberg adjustment.

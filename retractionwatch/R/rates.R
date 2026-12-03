@@ -51,6 +51,7 @@ compute_retraction_rates <- function(retraction_data, publication_counts,
     left_join(publication_counts, by = c("publication_year", "country_class")) %>%
     mutate(
       retraction_rate = retractions / total_papers,
+      retraction_percentage = 100 * retraction_rate,
       retraction_rate_per_100k = 100000 * retraction_rate
     )
 }
