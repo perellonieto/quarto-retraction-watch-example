@@ -44,8 +44,8 @@ from the retractions, whatever the colour of the bars.}
 \item{highlight_colour}{Colour of the bars of \code{highlight_countries}.}
 
 \item{show_ratio}{If \code{TRUE}, writes the retractions as a percentage of
-the documents (\code{retraction_ratio}, with two significant digits) to the
-right of each retractions bar.}
+the documents (\code{retraction_ratio}, with two significant digits) in
+parentheses, e.g. "(0.040\%)", to the right of each retractions bar.}
 
 \item{show_counts}{If \code{TRUE}, writes the number of documents inside each
 documents bar, next to its right end.}

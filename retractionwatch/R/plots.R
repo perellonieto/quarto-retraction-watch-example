@@ -15,8 +15,10 @@
 #'   `"retraction_rate"` or `"retractions"`.
 #' @return A ggplot object.
 #' @export
-plot_retraction_rates <- function(retraction_rates, year_limits = c(2000, 2023),
-                                  create_subplots = TRUE, scenarios = NULL,
+plot_retraction_rates <- function(retraction_rates,
+                                  year_limits = c(2000, 2023),
+                                  create_subplots = TRUE,
+                                  scenarios = NULL,
                                   column = "retraction_rate_per_100k") {
   if (!is.character(column) || length(column) != 1 ||
       !column %in% names(retraction_rates)) {
@@ -1221,8 +1223,8 @@ plot_number_of_total_retractions_per_year <- function(retraction_data,
 #'   from the retractions, whatever the colour of the bars.
 #' @param highlight_colour Colour of the bars of `highlight_countries`.
 #' @param show_ratio If `TRUE`, writes the retractions as a percentage of
-#'   the documents (`retraction_ratio`, with two significant digits) to the
-#'   right of each retractions bar.
+#'   the documents (`retraction_ratio`, with two significant digits) in
+#'   parentheses, e.g. "(0.040%)", to the right of each retractions bar.
 #' @param show_counts If `TRUE`, writes the number of documents inside each
 #'   documents bar, next to its right end.
 #' @param title Plot title.
@@ -1275,17 +1277,18 @@ plot_publication_counts_and_retractions <- function(publication_counts,
                   "<br>Retractions per 100,000 documents: ",
                   formatC(counts$retractions_per_100k, format = "f", digits = 1))
   counts$hover <- hover
-  # Ratio labels to the right of the retractions bars. ggplotly() ignores
-  # hjust, so the labels are centred at 2.6 times the bar length (a fixed
+  # Ratio labels to the right of the retractions bars, in parentheses as
+  # they are percentages, not counts on the x axis. ggplotly() ignores
+  # hjust, so the labels are centred at 3.3 times the bar length (a fixed
   # distance on the log scale) rather than left-aligned at its end
   ratio_labels <- function() {
     if (show_ratio) {
       geom_text(data = counts,
-                aes(x = 2.6 * pmax(retractions, 1), y = y,
+                aes(x = 3.3 * pmax(retractions, 1), y = y,
                     # Two significant digits, keeping trailing zeros (0.040%)
-                    label = if_else(retraction_ratio == 0, "0%",
-                                    paste0(formatC(100 * retraction_ratio, digits = 2,
-                                                   format = "fg", flag = "#"), "%"))),
+                    label = if_else(retraction_ratio == 0, "(0%)",
+                                    paste0("(", formatC(100 * retraction_ratio, digits = 2,
+                                                        format = "fg", flag = "#"), "%)"))),
                 size = 3, hjust = 0.5)
     }
   }
@@ -2301,4 +2304,71 @@ empty_plot <- function(message, title = NULL) {
     annotate("text", x = 0, y = 0, label = message) +
     labs(x = NULL, y = NULL, title = title) +
     theme_void()
+}
+
+#' Plot the time between publication and retraction
+#'
+#' For the papers published within `publication_years`, counts how many years
+#' passed between the publication year and the retraction year, and shows for
+#' each group the proportion of its retractions with each difference in years
+#' (0 means retracted in the year it was published). The proportions of each
+#' group add up to 1, so groups of different sizes can be compared.
+#'
+#' Papers published early in the period have had more time to be retracted
+#' than those published at its end, so long differences are under-represented
+#' when the period is close to the date of the data.
+#'
+#' @param retraction_data Cleaned retraction data, with `Record ID`,
+#'   `publication_year`, `retraction_year` and `group_col`.
+#' @param publication_years Range of publication years of the papers.
+#' @param group_col Column used to compare groups, e.g. `"country_class"`.
+#'   Papers with a missing group are left out.
+#' @param title Plot title.
+#' @return A ggplot object; pass it to [plotly::ggplotly()] with
+#'   `tooltip = "text"` to show the counts on hover.
+#' @export
+plot_retraction_lag <- function(retraction_data,
+                                publication_years = c(2010, 2018),
+                                group_col = "country_class",
+                                title = NULL) {
+  require_columns(retraction_data,
+                  c("Record ID", "publication_year", "retraction_year", group_col),
+                  "plot_retraction_lag")
+  lags <- retraction_data %>%
+    filter(!is.na(.data$publication_year), !is.na(.data$retraction_year),
+           !is.na(.data[[group_col]]),
+           .data$publication_year >= publication_years[1],
+           .data$publication_year <= publication_years[2]) %>%
+    distinct(`Record ID`, group = .data[[group_col]],
+             publication_year, retraction_year) %>%
+    mutate(years = retraction_year - publication_year) %>%
+    count(group, years, name = "retractions") %>%
+    group_by(group) %>%
+    mutate(total = sum(retractions), proportion = retractions / total) %>%
+    ungroup()
+
+  if (is.null(title)) {
+    title <- paste0("Years between publication and retraction (papers published ",
+                    publication_years[1], "-", publication_years[2], ")")
+  }
+  if (nrow(lags) == 0) {
+    return(empty_plot("No retractions in these publication years", title))
+  }
+  lags$text <- paste0(lags$group,
+                      "<br>Years to retraction: ", lags$years,
+                      "<br>Retractions: ", scales::comma(lags$retractions),
+                      " of ", scales::comma(lags$total),
+                      "<br>Proportion: ", scales::percent(lags$proportion, accuracy = 0.1))
+
+  # `text` is ignored by ggplot2 but shown in the ggplotly() hover text
+  suppressWarnings(
+    ggplot(lags, aes(years, proportion, fill = group, text = text)) +
+      geom_col(position = position_dodge2(preserve = "single", padding = 0.1))
+  ) +
+    scale_x_continuous(breaks = seq(0, max(lags$years), by = 1)) +
+    scale_y_continuous(labels = scales::percent) +
+    labs(title = title, x = "Years between publication and retraction",
+         y = "Proportion of the group's retractions", fill = NULL) +
+    theme_bw() +
+    theme(panel.grid.minor = element_blank())
 }

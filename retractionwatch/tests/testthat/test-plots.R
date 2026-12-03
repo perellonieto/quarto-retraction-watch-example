@@ -730,7 +730,8 @@ test_that("plot_publication_counts_and_retractions() highlights countries", {
 })
 
 test_that("plot_publication_counts_and_retractions() can write the retraction ratio", {
-  # A: 2 of 3000 (0.067%); B: none; C: 4 of 10000 (0.040%, trailing zero kept)
+  # A: 2 of 3000 (0.067%); B: none; C: 4 of 10000 (0.040%, trailing zero kept),
+  # all written in parentheses
   publications <- tibble::tibble(Country = c("A", "B", "C"), total_papers = c(3000, 2000, 10000))
   retractions <- tibble::tibble(`Record ID` = 1:6, Country = c("A", "A", "C", "C", "C", "C"),
                                 publication_year = 2020)
@@ -741,7 +742,7 @@ test_that("plot_publication_counts_and_retractions() can write the retraction ra
   expect_length(labels, 1)
   built <- ggplot2::ggplot_build(p)
   text <- built$data[[which(vapply(p$layers, function(l) inherits(l$geom, "GeomText"), logical(1)))]]
-  expect_equal(text$label, c("0%", "0.067%", "0.040%"))
+  expect_equal(text$label, c("(0%)", "(0.067%)", "(0.040%)"))
   expect_s3_class(plotly::ggplotly(p, tooltip = "text"), "plotly")
 
   # No labels by default
@@ -1044,4 +1045,25 @@ test_that("split_colour_linetype_legend() shows colours and black line types sep
   expect_length(data_traces, 4)
   expect_setequal(vapply(data_traces, function(t) t$legendgroup, character(1)),
                   c("United Kingdom", "Other OECD"))
+})
+
+test_that("plot_retraction_lag() shows the proportion of each group's retractions per year of delay", {
+  # A: two papers retracted after 0 years and one after 2; B: one after 1.
+  # Paper 5 is outside the publication years and paper 6 has no group
+  data <- tibble::tibble(`Record ID` = c(1, 1, 2, 3, 4, 5, 6),
+                         country_class = c("A", "A", "A", "A", "B", "B", NA),
+                         publication_year = c(2010, 2010, 2012, 2015, 2018, 2019, 2012),
+                         retraction_year = c(2010, 2010, 2012, 2017, 2019, 2020, 2013))
+
+  p <- plot_retraction_lag(data, publication_years = c(2010, 2018))
+  expect_s3_class(p, "ggplot")
+  d <- dplyr::arrange(p$data, group, years)
+  expect_equal(d$group, c("A", "A", "B"))
+  expect_equal(d$years, c(0, 2, 1))
+  expect_equal(d$retractions, c(2, 1, 1))
+  expect_equal(d$proportion, c(2 / 3, 1 / 3, 1))
+  expect_s3_class(plotly::ggplotly(p, tooltip = "text"), "plotly")
+
+  expect_no_error(plot_retraction_lag(data, publication_years = c(1990, 1995)))
+  expect_error(plot_retraction_lag(dplyr::select(data, -retraction_year)))
 })

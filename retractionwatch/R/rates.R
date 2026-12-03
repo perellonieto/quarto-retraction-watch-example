@@ -27,8 +27,9 @@ publication_counts_by_class <- function(sjr_country_counts, oecd_countries) {
 #' @export
 publication_counts_by_country <- function(sjr_country_counts, year_limits = NULL) {
   if (!is.null(year_limits)) {
-    sjr_country_counts <- filter(sjr_country_counts,
-                                 Year >= year_limits[1], Year <= year_limits[2])
+    sjr_country_counts <- dplyr::filter(sjr_country_counts,
+                                 Year >= year_limits[1],
+                                 Year <= year_limits[2])
   }
   sjr_country_counts %>%
     group_by(Country) %>%
@@ -85,12 +86,12 @@ compute_ai_rates_by_country <- function(retraction_data, sjr_country_counts,
                                         scenarios = default_scenarios(),
                                         publication_years = NULL,
                                         conf_level = 0.95) {
-  retraction_data <- filter(retraction_data, !is.na(.data$Country))
+  retraction_data <- dplyr::filter(retraction_data, !is.na(.data$Country))
   if (!is.null(publication_years)) {
-    retraction_data <- filter(retraction_data,
+    retraction_data <- dplyr::filter(retraction_data,
                               publication_year >= publication_years[1],
                               publication_year <= publication_years[2])
-    sjr_country_counts <- filter(sjr_country_counts,
+    sjr_country_counts <- dplyr::filter(sjr_country_counts,
                                  Year >= publication_years[1],
                                  Year <= publication_years[2])
   }
@@ -168,7 +169,7 @@ binomial_ci <- function(successes, trials, conf_level = 0.95) {
 compute_ai_counts_ts <- function(retraction_data, scenarios = default_scenarios(),
                                  conf_level = 0.95) {
   retraction_data %>%
-    filter(!is.na(country_class)) %>%
+    dplyr::filter(!is.na(country_class)) %>%
     filter_ai_retractions() %>%
     count_by_scenario(publication_year, country_class, scenario,
                       scenarios = scenarios, name = "ai_retractions") %>%
@@ -189,7 +190,7 @@ compute_ai_proportion_ts <- function(retraction_data, scenarios = default_scenar
                                      conf_level = 0.95) {
   # Each paper counts once, in its per-paper country class, both here and in
   # the AI counts, so `prop_ai` compares like with like
-  retraction_data <- filter(retraction_data, !is.na(country_class))
+  retraction_data <- dplyr::filter(retraction_data, !is.na(country_class))
   ai_counts <- compute_ai_counts_ts(retraction_data, scenarios, conf_level) %>%
     select(publication_year, country_class, scenario, ai_retractions)
 
@@ -223,7 +224,7 @@ ai_rates_table <- function(rates, countries, scenario_name = "All", digits = 2) 
             paste0(fmt(x), " (", fmt(lower), "–", fmt(upper), ")"))
   }
   rates %>%
-    filter(scenario == scenario_name, Country %in% countries) %>%
+    dplyr::filter(scenario == scenario_name, Country %in% countries) %>%
     arrange(desc(ai_retraction_rate_per_100k)) %>%
     transmute(
       Country,
