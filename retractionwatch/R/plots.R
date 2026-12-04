@@ -839,10 +839,20 @@ plot_reason_proportion_differences <- function(data_a,
   if (show_counts && !create_subplots) {
     stop("`show_counts = TRUE` requires `create_subplots = TRUE`.")
   }
+  # ggplotly() fails on layers without rows, so an empty selection of reasons
+  # or years gives a placeholder instead
+  reasons_list <- as.character(unlist(reasons_list))
+  if (length(reasons_list) == 0) {
+    return(empty_plot("No reasons to show"))
+  }
   differences <- yearly_reason_proportion_differences(
     data_a, data_b, reasons_list, year_col, year_limits,
     min_retractions_per_year
-  ) %>%
+  )
+  if (nrow(differences) == 0) {
+    return(empty_plot("No years with retractions citing these reasons in both groups"))
+  }
+  differences <- differences %>%
     mutate(
       lower_a = interval(n_a, total_a, conf_level)$lower,
       upper_a = interval(n_a, total_a, conf_level)$upper,
@@ -1099,6 +1109,9 @@ plot_reason_proportions_across_groups_by_year <- function(proportions,
       stop("`proportions` needs a `Publisher` or `Country` column, ",
            "or set `group_col`.")
     }
+  }
+  if (length(proportions) == 0) {
+    return(empty_plot("No reasons to show"))
   }
   if (is.null(group_label)) {
     group_label <- switch(group_col, Publisher = "publishers",

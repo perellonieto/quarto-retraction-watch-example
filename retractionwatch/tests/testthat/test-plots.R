@@ -529,8 +529,15 @@ test_that("plots with nothing to show return an empty plot that ggplotly accepts
                                                  reasons_list = character(0),
                                                  min_retractions_per_year = 0)
   forest <- plot_reason_proportions_forest(data, data, reasons_list = character(0))
+  # No reasons, and reasons but no year shared by both groups
+  differences <- plot_reason_proportion_differences(
+    data, data, reasons_list = character(0), show_separated = TRUE,
+    show_confidence_intervals = TRUE)
+  no_years <- plot_reason_proportion_differences(
+    data, dplyr::mutate(data, publication_year = 2021), reasons_list = "R1",
+    create_subplots = TRUE, show_counts = TRUE)
 
-  for (p in list(over_time, forest)) {
+  for (p in list(over_time, forest, differences, no_years)) {
     expect_s3_class(p, "ggplot")
     expect_s3_class(plotly::ggplotly(p), "plotly")
   }

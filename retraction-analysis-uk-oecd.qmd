@@ -10,6 +10,7 @@ knitr::opts_chunk$set(echo = FALSE)
 ```
 
 ```{r}
+#| label: load-data
 # Install the local library with: devtools::install("retractionwatch")
 # or load it during development with: devtools::load_all("retractionwatch")
 # At the moment we are using the development version
@@ -40,8 +41,12 @@ retraction_data <- retraction_data %>%
   remove_retraction_reasons(reasons_in_group("Mechanism"))
 
 year_limits = c(2017, 2025)
+retraction_data <- retraction_data |>
+  filter(publication_year <= year_limits[2])
+
 publication_counts <- publication_counts_by_class(sjr_country_counts, oecd_countries)
 publication_counts_country <- publication_counts_by_country(sjr_country_counts, year_limits = year_limits)
+
 retraction_data_nomass <- retraction_data[retraction_data$Mass_Retraction == "Other",]
 
 # The data is filtered by publication year when loaded and all comparisons
@@ -72,12 +77,13 @@ print(top_10_oecd_countries_by_documents)
 # Number of publications per country from 2017 to 2025
 
 ```{r}
+#| label: publication-counts-uk-top10-oecd
 ggplotly(plot_publication_counts_and_retractions(
   publication_counts_country |> 
     filter(Country %in% c(top_10_oecd_countries_by_documents$Country, "United Kingdom")),
   retraction_data_nomass |> 
     filter(Country %in% c(top_10_oecd_countries_by_documents$Country, "United Kingdom")),
-  year_limits = c(2017, 2025), 
+  year_limits = year_limits, 
   colour = "steelblue", 
   year_col = publication_year_col,
   highlight_countries = c("United Kingdom"),
@@ -90,14 +96,15 @@ ggplotly(plot_publication_counts_and_retractions(
 ## In the UK
 
 ```{r}
-ggplotly(plot_retraction_reasons_over_time(retraction_data_uk_nomass, year_limits = c(2000, 2025), n_top = 3, year_col = publication_year_col))
+#| label: uk-top-reasons-over-time
+
+ggplotly(plot_retraction_reasons_over_time(retraction_data_uk_nomass, year_limits = c(2000, year_limits[2]), n_top = 3, year_col = publication_year_col))
 ```
 
-2000-2025
-
 ```{r}
+#| label: uk-retractions-per-year
 ggplotly(plot_number_of_total_retractions_per_year(retraction_data_uk_nomass,
-year_limits = c(2000, 2025),
+year_limits = c(2000, year_limits[2]),
 colour = "steelblue",
 year_col = publication_year_col))
 ```
@@ -105,11 +112,13 @@ year_col = publication_year_col))
 ## In the OECD without the UK
 
 ```{r}
-ggplotly(plot_retraction_reasons_over_time(retraction_data_oecd_nomass, year_limits = c(2000, 2025), n_top = 3,
+#| label: oecd-top-reasons-over-time
+ggplotly(plot_retraction_reasons_over_time(retraction_data_oecd_nomass, year_limits = c(2000, year_limits[2]), n_top = 3,
 year_col = publication_year_col))
 ```
 
 ```{r}
+#| label: oecd-retractions-per-year
 ggplotly(plot_number_of_total_retractions_per_year(retraction_data_oecd_nomass,
 year_limits = year_limits,
 colour = "brown2",
@@ -121,6 +130,7 @@ year_col = publication_year_col))
 ### Top 1
 
 ```{r}
+#| label: shared-top-1-reasons
 top_overlaping_reasons <- find_top_overlapping_reasons(retraction_data_uk_nomass, retraction_data_oecd_nomass, 
                                                        year_limits = year_limits, n_top = 1, min_retractions_per_year = 20,
                                                        year_col = publication_year_col)
@@ -130,6 +140,7 @@ print(top_overlaping_reasons)
 ### Top 2
 
 ```{r}
+#| label: shared-top-2-reasons
 top_overlaping_reasons <- find_top_overlapping_reasons(retraction_data_uk_nomass, retraction_data_oecd_nomass, 
                                                        year_limits = year_limits, n_top = 2, min_retractions_per_year = 20,
                                                        year_col = publication_year_col)
@@ -139,6 +150,7 @@ print(top_overlaping_reasons)
 ### Top 3
 
 ```{r}
+#| label: shared-top-3-reasons
 top_overlaping_reasons <- find_top_overlapping_reasons(retraction_data_uk_nomass, retraction_data_oecd_nomass, 
                                                        year_limits = year_limits, n_top = 3, min_retractions_per_year = 20,
                                                        year_col = publication_year_col)
@@ -148,6 +160,7 @@ print(top_overlaping_reasons)
 ### Top 4
 
 ```{r}
+#| label: shared-top-4-reasons
 top_overlaping_reasons <- find_top_overlapping_reasons(retraction_data_uk_nomass, retraction_data_oecd_nomass, 
                                                        year_limits = year_limits, n_top = 4, min_retractions_per_year = 20,
                                                        year_col = publication_year_col)
@@ -157,6 +170,7 @@ print(top_overlaping_reasons)
 ### Top 5
 
 ```{r}
+#| label: shared-top-5-reasons
 top_overlaping_reasons <- find_top_overlapping_reasons(retraction_data_uk_nomass, retraction_data_oecd_nomass, 
                                                        year_limits = year_limits, n_top = 5, min_retractions_per_year = 20,
                                                        year_col = publication_year_col)
@@ -169,6 +183,7 @@ print(top_overlaping_reasons)
 In the UK
 
 ```{r}
+#| label: uk-shared-top-3-reasons-over-time
 top_overlaping_reasons <- find_top_overlapping_reasons(retraction_data_uk_nomass, retraction_data_oecd_nomass, 
                                                        year_limits = year_limits, n_top = 3, min_retractions_per_year = 20,
                                                        year_col = publication_year_col)
@@ -179,6 +194,7 @@ ggplotly(plot_retraction_reasons_over_time(retraction_data_uk_nomass, year_limit
 In the rest of the OECD
 
 ```{r}
+#| label: oecd-shared-top-3-reasons-over-time
 ggplotly(plot_retraction_reasons_over_time(retraction_data_oecd_nomass, year_limits = year_limits, n_top = NULL, reasons_list = top_overlaping_reasons$overlapping, year_col = publication_year_col))
 ```
 
@@ -187,6 +203,7 @@ ggplotly(plot_retraction_reasons_over_time(retraction_data_oecd_nomass, year_lim
 In the UK
 
 ```{r}
+#| label: uk-only-uk-top-3-reasons-over-time
 ggplotly(plot_retraction_reasons_over_time(retraction_data_uk_nomass, 
 year_limits = year_limits, 
 n_top = NULL, 
@@ -197,6 +214,7 @@ year_col = publication_year_col))
 In the rest of the OECD
 
 ```{r}
+#| label: oecd-only-uk-top-3-reasons-over-time
 ggplotly(plot_retraction_reasons_over_time(retraction_data_oecd_nomass, year_limits = year_limits, n_top = NULL, reasons_list = top_overlaping_reasons$only_in_a, year_col = publication_year_col))
 ```
 
@@ -206,12 +224,14 @@ ggplotly(plot_retraction_reasons_over_time(retraction_data_oecd_nomass, year_lim
 In the UK
 
 ```{r}
+#| label: uk-only-oecd-top-3-reasons-over-time
 ggplotly(plot_retraction_reasons_over_time(retraction_data_uk_nomass, year_limits = year_limits, n_top = NULL, reasons_list = top_overlaping_reasons$only_in_b, year_col = publication_year_col))
 ```
 
 In the rest of the OECD
 
 ```{r}
+#| label: oecd-only-oecd-top-3-reasons-over-time
 ggplotly(plot_retraction_reasons_over_time(retraction_data_oecd_nomass, year_limits = year_limits, n_top = NULL, reasons_list = top_overlaping_reasons$only_in_b, year_col = publication_year_col))
 ```
 
@@ -225,6 +245,7 @@ The publication year is used across the whole analysis, as it reflects the chang
 ####  In all the data
 
 ```{r}
+#| label: mechanisms-all-by-publication-year
 plot_retraction_reasons_over_time(
   mechanisms_data |>
     subset(Mass_Retraction == "Other"),
@@ -236,6 +257,7 @@ plot_retraction_reasons_over_time(
 #### In the UK
 
 ```{r}
+#| label: mechanisms-uk-by-publication-year
 plot_retraction_reasons_over_time(
   mechanisms_data |>
     subset(country_class == "United Kingdom") |>
@@ -252,6 +274,7 @@ However, the mechanisms are applied at the time of retractions, so the retractio
 ####  In all the data
 
 ```{r}
+#| label: mechanisms-all-by-retraction-year
 plot_retraction_reasons_over_time(
   mechanisms_data |>
     subset(Mass_Retraction == "Other"),
@@ -263,6 +286,7 @@ plot_retraction_reasons_over_time(
 #### In the UK
 
 ```{r}
+#| label: mechanisms-uk-by-retraction-year
 plot_retraction_reasons_over_time(
   mechanisms_data |>
     subset(country_class == "United Kingdom") |>
@@ -280,28 +304,32 @@ retraction watch's data processing practice for them make temporal patterns
 complex to interpret. What is more robust is inter-country comparisons.
 
 ```{r}
+#| label: debug-summary-retraction-data
 print("Debuging checks")
 print(summary(retraction_data))
 ```
 
 ```{r}
+#| label: retraction-rates
 retraction_rates <- compute_retraction_rates(retraction_data, publication_counts)
 checkpoint(retraction_rates, "04_retraction_rates")
-autorange_axes(ggplotly(plot_retraction_rates(retraction_rates, year_limits = c(2000, 2025))))
+autorange_axes(ggplotly(plot_retraction_rates(retraction_rates, year_limits = c(2000, year_limits[2]))))
 ```
 
 ```{r}
+#| label: retraction-percentage-by-scenario
 split_colour_linetype_legend(ggplotly(plot_retraction_rates(retraction_rates,
   create_subplots = FALSE,
   scenarios = c("All without mass retractions", "All"),
   column = "retraction_percentage",
-  year_limits = c(2000, 2025))),
+  year_limits = c(2000, year_limits[2]))),
   colour_title = "Country class", linetype_title = "Scenario")
 ```
 
 Only from 2000 to 2023
 
 ```{r}
+#| label: retraction-percentage-by-scenario-to-2023
 split_colour_linetype_legend(ggplotly(plot_retraction_rates(retraction_rates,
   create_subplots = FALSE,
   scenarios = c("All without mass retractions", "All"),
@@ -311,20 +339,22 @@ split_colour_linetype_legend(ggplotly(plot_retraction_rates(retraction_rates,
 ```
 
 ```{r}
+#| label: retraction-percentage-without-mass
 ggplotly(plot_retraction_rates(retraction_rates,
   create_subplots = FALSE,
   column = "retraction_percentage",
   scenarios = c("All without mass retractions"),
-  year_limits = c(2000, 2025)))
+  year_limits = c(2000, year_limits[2])))
 ```
 
 Retractions, published documents (SCImago) and percentage of documents retracted per publication year for the Rest of World, with and without mass retractions. The mass retractions (IEEE and Hindawi) are concentrated in a few publication years, and recent years have had less time to accumulate retractions.
 
 ```{r}
+#| label: rest-of-world-rates-table
 rest_of_world_rates <- retraction_rates %>%
   filter(country_class == "Rest of World",
          scenario %in% c("All", "All without mass retractions"),
-         publication_year >= 2008, publication_year <= 2025) %>%
+         publication_year >= 2008, publication_year <= year_limits[2]) %>%
   select(publication_year, scenario, total_papers, retractions, retraction_percentage) %>%
   tidyr::pivot_wider(names_from = scenario,
                      values_from = c(retractions, retraction_percentage)) %>%
@@ -344,9 +374,10 @@ knitr::kable(rest_of_world_rates,
 ```
 
 ```{r}
+#| label: publications-per-year
 # The documents do not depend on the scenario, so one scenario is enough
 publications_per_year <- retraction_rates %>%
-  filter(scenario == "All", publication_year >= 2000, publication_year <= 2025)
+  filter(scenario == "All", publication_year >= 2000, publication_year <= year_limits[2])
 
 ggplotly(ggplot(publications_per_year,
                 aes(publication_year, total_papers, colour = country_class)) +
@@ -358,11 +389,12 @@ ggplotly(ggplot(publications_per_year,
 ```
 
 ```{r}
+#| label: retractions-per-year
 split_colour_linetype_legend(ggplotly(plot_retraction_rates(retraction_rates,
   create_subplots = FALSE,
   scenarios = c("All without mass retractions", "All"),
   column = "retractions",
-  year_limits = c(2000, 2025)) +
+  year_limits = c(2000, year_limits[2])) +
   labs(title = "Retractions per publication year")),
   colour_title = "Country class", linetype_title = "Scenario")
 ```
@@ -370,29 +402,32 @@ split_colour_linetype_legend(ggplotly(plot_retraction_rates(retraction_rates,
 Years between the publication and the retraction of the papers published from 2010 to 2018, excluding mass retractions. Each bar is the proportion of the country class's retractions retracted that many years after publication, so the bars of each class add up to 100%. Papers published in 2018 have had fewer years to be retracted than those published in 2010, so long delays are under-represented.
 
 ```{r}
+#| label: retraction-lag
 ggplotly(plot_retraction_lag(retraction_data_nomass, publication_years = c(2010, 2018)),
          tooltip = "text")
 ```
 
 ```{r}
+#| label: retraction-rates-per-100k-subplots
 ggplotly(plot_retraction_rates(retraction_rates,
   create_subplots = TRUE,
   scenarios = c("All without mass retractions", "All"),
-  year_limits = c(2000, 2025)))
+  year_limits = c(2000, year_limits[2])))
 ```
 
 ```{r}
+#| label: retraction-percentage-and-rate-subplots
 ggplotly(plot_retraction_rates(retraction_rates,
   create_subplots = TRUE,
   scenarios = c("All without mass retractions", "All"),
   column = "retraction_percentage",
-  year_limits = c(2000, 2025)))
+  year_limits = c(2000, year_limits[2])))
 
 ggplotly(plot_retraction_rates(retraction_rates,
   create_subplots = TRUE,
   scenarios = c("All without mass retractions", "All"),
   column = "retraction_rate",
-  year_limits = c(2000, 2025)))
+  year_limits = c(2000, year_limits[2])))
 ```
 
 # Applying reasons: United Kingdom vs Other OECD
@@ -402,8 +437,10 @@ Statistical comparison of the retraction reasons between the UK and the rest of 
 ## The UK and the top 10 OECD countries
 
 ```{r}
+#| label: compare-reasons-uk-top10-oecd
 reasons_compare_results <- retraction_data_nomass |>
   filter(Country %in% c("United Kingdom", top_10_oecd_countries_by_documents$Country)) |>
+  filter(publication_year <= year_limits[2]) |>
   reason_flags("country_class") |>
   compare_reason_groups(group_col = "country_class", group_a = "United Kingdom", group_b = "Other OECD")
 ratios <- group_count_ratios(reasons_compare_results, "United Kingdom", "Other OECD")
@@ -413,12 +450,14 @@ ggplotly(plot_reason_counts_scatter(reasons_compare_results, ratios))
 ```
 
 ```{r}
+#| label: compare-reasons-uk-top10-oecd-debug
 print("Reason flags ")
 print(reason_flags(retraction_data, "country_class"))
 print(reasons_compare_results)
 ```
 
 ```{r}
+#| label: significant-reasons-uk-top10-oecd
 sig_plot <- significant_reasons_long(reasons_compare_results,
                                      p_col = "p_adj_filtered",
                                      exclude_low_count = TRUE)
@@ -426,6 +465,7 @@ ggplotly_free_space(plot_significant_reasons(sig_plot))
 ```
 
 ```{r}
+#| label: significant-reasons-table-uk-top10-oecd
 alpha <- 0.05
 low_count <- 500
 
@@ -451,6 +491,7 @@ selected_reasons_uk_vs_top_10_oecd <- filtered_reasons$flag
 I am adding the "Computer-Aided/Generated Content" reason to the list of reasons to compare between the UK and the top 10 OECD countries.
 
 ```{r}
+#| label: significant-and-ai-reasons-table-uk-top10-oecd
 ai_reasons <- c("Computer-Aided Content or Computer-Generated Content")
 filtered_reasons_augmented <- reasons_compare_results %>%
   filter(period == "Post-2017", 
@@ -496,6 +537,7 @@ knitr::kable(filtered_reasons_augmented %>%
 ## The UK and all the OECD countries
 
 ```{r}
+#| label: compare-reasons-uk-all-oecd
 reasons_compare_results <- retraction_data_nomass |>
   reason_flags("country_class") |>
   compare_reason_groups(group_col = "country_class", group_a = "United Kingdom", group_b = "Other OECD")
@@ -508,12 +550,14 @@ ggplotly(plot_reason_counts_scatter(reasons_compare_results, ratios))
 ```
 
 ```{r}
+#| label: compare-reasons-uk-all-oecd-debug
 print("Reason flags ")
 print(reason_flags(retraction_data, "country_class"))
 print(reasons_compare_results)
 ```
 
 ```{r}
+#| label: significant-reasons-uk-all-oecd
 sig_plot <- significant_reasons_long(reasons_compare_results,
                                      p_col = "p_adj_filtered",
                                      exclude_low_count = TRUE)
@@ -523,6 +567,7 @@ ggplotly_free_space(plot_significant_reasons(sig_plot))
 # Retraction reasons of significant adequate counts
 
 ```{r}
+#| label: selected-reasons-uk-all-oecd
 alpha <- 0.05
 low_count <- 500
 
@@ -539,6 +584,7 @@ The mean proportions for the significant and with adequate count reasons across 
  Showing statistics by **publication year** that shows the publication practices over time and the changes in the proportion of retractions for each reason.
 
 ```{r}
+#| label: forest-selected-reasons-by-publication-year
 ggplotly(plot_reason_proportions_forest(
   retraction_data_uk_nomass,
   retraction_data_oecd_nomass,
@@ -551,6 +597,7 @@ ggplotly(plot_reason_proportions_forest(
 Showing statistics by **retraction year** that shows the retraction practices over time and the changes in the proportion of retractions for each reason.
 
 ```{r}
+#| label: forest-selected-reasons-by-retraction-year
 ggplotly(plot_reason_proportions_forest(
   retraction_data_uk_nomass,
   retraction_data_oecd_nomass,
@@ -566,6 +613,7 @@ ggplotly(plot_reason_proportions_forest(
  Showing statistics by **publication year** that shows the publication practices over time and the changes in the proportion of retractions for each reason.
 
 ```{r}
+#| label: forest-significant-reasons-uk-top10-oecd-summary
 ggplotly(plot_reason_proportions_forest(
   retraction_data_uk_nomass,
   retraction_data_oecd_nomass |> 
@@ -581,9 +629,10 @@ ggplotly(plot_reason_proportions_forest(
 **TODO: plot each scenario separately by converting them to plotly objects using ggplotly() and then combining them with subplot()**
 
 ```{r}
-ai_years <- c(2017, 2025)
+#| label: ai-rates-by-country
+ai_years <- year_limits
 retraction_ai_rates <- compute_ai_rates_by_country(retraction_data, sjr_country_counts,
-                                                   publication_years = ai_years)
+                                                   publication_years = year_limits)
 print(retraction_ai_rates)
 
 checkpoint(retraction_ai_rates, "06_retraction_ai_rates")
@@ -596,6 +645,7 @@ plot_all_scenarios(retraction_ai_rates, interactive = TRUE)
 **TODO: plot each scenario separately by converting them to plotly objects using ggplotly() and then combining them with subplot()**
 
 ```{r}
+#| label: ai-share-countries-over-10-retractions
 plot_all_scenarios(subset(retraction_ai_rates, retractions > 10),
                    x = "ai_retraction_share_pct",
                    xlab = "% of retractions that mention AI (pseudo-log scale, 95% CI)",
@@ -605,6 +655,7 @@ plot_all_scenarios(subset(retraction_ai_rates, retractions > 10),
 ###  AI retractions by country in the OECD
 
 ```{r}
+#| label: ai-share-oecd-countries
 plot_all_scenarios(subset(retraction_ai_rates, Country %in% oecd_countries$Name),
                    x = "ai_retraction_share_pct",
                    xlab = "% of retractions that mention AI (pseudo-log scale, 95% CI)",
@@ -616,6 +667,7 @@ plot_all_scenarios(subset(retraction_ai_rates, Country %in% oecd_countries$Name)
 Excluding mass retractions
 
 ```{r}
+#| label: top-11-oecd-countries-by-retractions
 # A paper with authors in several countries counts once for each of them
 top_11_oecd_countries <- retraction_data_nomass %>%
   filter(country_class != "Rest of World") |>
@@ -627,6 +679,7 @@ print(top_11_oecd_countries)
 ```
 
 ```{r}
+#| label: ai-share-top-11-oecd-countries
 plot_all_scenarios(subset(retraction_ai_rates, Country %in% top_11_oecd_countries$Country),
                    x = "ai_retraction_share_pct",
                    xlab = "% of retractions that mention AI (pseudo-log scale, 95% CI)",
@@ -637,6 +690,7 @@ plot_all_scenarios(subset(retraction_ai_rates, Country %in% top_11_oecd_countrie
 # Time series plot of AI retractions
 
 ```{r}
+#| label: ai-counts-time-series
 retraction_ai_counts_ts <- compute_ai_counts_ts(retraction_data)
 checkpoint(retraction_ai_counts_ts, "07_retraction_ai_counts_ts")
 autorange_axes(ggplotly(plot_ai_ts(retraction_ai_counts_ts)))
@@ -647,11 +701,13 @@ autorange_axes(ggplotly(plot_ai_ts(retraction_ai_counts_ts)))
 The total number of retractions per year considers papers that have the specific country listed in the full list of co-authors.
 
 ```{r}
+#| label: ai-proportion-time-series
 retraction_ai_prop_ts <- compute_ai_proportion_ts(retraction_data)
 checkpoint(retraction_ai_prop_ts, "08_retraction_ai_prop_ts")
 autorange_axes(ggplotly(plot_ai_ts(retraction_ai_prop_ts, "prop_ai", "AI Retractions (proportion, 95% CI)", labels = scales::label_percent(drop0trailing = TRUE))))
 ```
 ```{r}
+#| label: ai-proportion-time-series-without-mass
 ggplotly(plot_ai_ts(retraction_ai_prop_ts, "prop_ai", "Computer-Aided/Generated Content \n Retractions (proportion, 95% CI)", scenario = c("All without mass retractions")))
 ## update
 ```
@@ -661,6 +717,7 @@ ggplotly(plot_ai_ts(retraction_ai_prop_ts, "prop_ai", "Computer-Aided/Generated 
 Not considering mass retractions.
 
 ```{r}
+#| label: compare-reasons-uk-domestic-international
 reasons_compare_results_uk <- retraction_data_uk_nomass |>
   reason_flags("international") |>
   compare_reason_groups("international", FALSE, TRUE)
@@ -677,6 +734,7 @@ ggplotly_free_space(plot_significant_reasons(sig_results_uk))
 # Retraction reasons of significant adequate counts
 
 ```{r}
+#| label: selected-reasons-uk-post-2017
 alpha <- 0.05
 low_count <- 500
 
@@ -695,6 +753,7 @@ retraction_data_uk_post2017_significant <- retraction_data_uk_post2017 %>%
 ```
 
 ```{r}
+#| label: selected-reasons-over-time-uk-oecd
 selected_reasons <- filtered_reasons$flag
 
 print("Retractions in the UK")
@@ -705,6 +764,7 @@ ggplotly(plot_retraction_reasons_over_time(retraction_data_oecd, year_limits = y
 ```
 
 ```{r}
+#| label: selected-reasons-over-time-uk-oecd-without-mass
 selected_reasons <- filtered_reasons$flag
 
 print("Retractions in the UK")
@@ -722,6 +782,7 @@ ggplotly(plot_retraction_reasons_over_time(retraction_data_oecd, year_limits = y
 Showing both UK and the rest of the OECD
 
 ```{r}
+#| label: differences-with-mass-separated
 ggplotly(plot_reason_proportion_differences(
   retraction_data_uk,
   retraction_data_oecd,
@@ -734,6 +795,7 @@ ggplotly(plot_reason_proportion_differences(
 Showing only the difference between UK and the rest of the OECD
 
 ```{r}
+#| label: differences-with-mass
 ggplotly(plot_reason_proportion_differences(
   retraction_data_uk,
   retraction_data_oecd,
@@ -749,6 +811,7 @@ ggplotly(plot_reason_proportion_differences(
 Showing both UK and the rest of the OECD
 
 ```{r}
+#| label: differences-without-mass-separated
 ggplotly(plot_reason_proportion_differences(
   retraction_data_uk |> filter(Mass_Retraction == "Other"),
   retraction_data_oecd |> filter(Mass_Retraction == "Other"),
@@ -762,6 +825,7 @@ ggplotly(plot_reason_proportion_differences(
 Showing only the difference between UK and the rest of the OECD
 
 ```{r}
+#| label: differences-without-mass
 ggplotly(plot_reason_proportion_differences(
   retraction_data_uk |> filter(Mass_Retraction == "Other"),
   retraction_data_oecd |> filter(Mass_Retraction == "Other"),
@@ -774,6 +838,7 @@ ggplotly(plot_reason_proportion_differences(
 Show the expected difference in proportion of retractions and error bars per year.
 
 ```{r}
+#| label: forest-selected-reasons-uk-oecd
 ggplotly(plot_reason_proportions_forest(
   retraction_data_uk_nomass,
   retraction_data_oecd_nomass,
@@ -789,22 +854,30 @@ ggplotly(plot_reason_proportions_forest(
 Showing both UK and the top 10 OECD countries in number of publications since 2017 excluding mass retractions and the UK.
 
 ```{r}
+#| label: differences-uk-top10-oecd-subplots-counts
+
+selected_reasons_uk_vs_top_10_oecd
+
 ggplotly(plot_reason_proportion_differences(
   retraction_data_uk |> 
     filter(Mass_Retraction == "Other"),
   retraction_data_oecd |> 
     filter(Mass_Retraction == "Other",
     Country %in% top_10_oecd_countries_by_documents$Country),
-  reasons_list = selected_reasons,
+  reasons_list = selected_reasons_uk_vs_top_10_oecd,
   labels = c("UK", "Top 10 OECD"),
   year_limits = year_limits,
   show_separated = TRUE,
-  show_confidence_intervals = TRUE))
+  show_confidence_intervals = TRUE,
+  show_counts = TRUE,
+  reason_labels = "right",
+  create_subplots = TRUE))
 ```
 
 Showing only the difference between UK and the top 10 OECD countries in number of publications since 2017 excluding mass retractions and the UK.
 
 ```{r}
+#| label: differences-uk-top10-oecd-selected-reasons
 ggplotly(plot_reason_proportion_differences(
   retraction_data_uk |> 
     filter(Mass_Retraction == "Other"),
@@ -820,6 +893,7 @@ ggplotly(plot_reason_proportion_differences(
 Show the expected difference in proportion of retractions and error bars per year for the UK and the top 10 OECD countries (wihtout the UK) and no mass retractions.
 
 ```{r}
+#| label: forest-selected-reasons-uk-top10-oecd
 ggplotly(plot_reason_proportions_forest(
   retraction_data_uk_nomass,
   retraction_data_oecd_nomass |>
@@ -835,6 +909,7 @@ ggplotly(plot_reason_proportions_forest(
 Showing only the difference between UK and the rest of the OECD
 
 ```{r}
+#| label: differences-significant-uk-top10-oecd
 ggplotly(plot_reason_proportion_differences(
   retraction_data_uk_nomass,
   retraction_data_oecd_nomass |> 
@@ -848,6 +923,7 @@ ggplotly(plot_reason_proportion_differences(
 Separate each reason in a different subplot
 
 ```{r}
+#| label: differences-significant-uk-top10-oecd-subplots
 ggplotly(plot_reason_proportion_differences(
   retraction_data_uk_nomass,
   retraction_data_oecd_nomass |> 
@@ -862,6 +938,7 @@ ggplotly(plot_reason_proportion_differences(
 The same figure but with the reason labels on the right
 
 ```{r}
+#| label: differences-significant-uk-top10-oecd-subplots-counts
 ggplotly(plot_reason_proportion_differences(
   retraction_data_uk_nomass,
   retraction_data_oecd_nomass |> 
@@ -879,6 +956,7 @@ ggplotly(plot_reason_proportion_differences(
 Show the expected difference in proportion of retractions and error bars per year.
 
 ```{r}
+#| label: forest-significant-reasons-uk-top10-oecd
 ggplotly(plot_reason_proportions_forest(
   retraction_data_uk_nomass,
   retraction_data_oecd_nomass |>
@@ -894,20 +972,23 @@ ggplotly(plot_reason_proportions_forest(
 # Top 10 OECD countries (without the UK) by number of publications since 2017
 
 ```{r}
+#| label: top-10-oecd-countries
 top_10_oecd_countries_by_documents
 ```
 
 ```{r}
+#| label: selected-reasons-per-country-and-year
 significant_reasons_per_country_and_year <- calculate_proportion_of_retractions_per_year(
   retraction_data_nomass,
   country_list = top_10_oecd_countries_by_documents$Country,
   reasons = selected_reasons,
-  yearmin = 2017,
-  yearmax = 2025,
+  yearmin = year_limits[1],
+  yearmax = year_limits[2],
   year_col = publication_year_col)
 ```
 
 ```{r}
+#| label: selected-reasons-per-country-lines
 plots <- lapply(unique(significant_reasons_per_country_and_year$Reason), function(reason) {
 ggplotly(ggplot(significant_reasons_per_country_and_year |> filter(Reason == reason),
        aes(x = year, y = proportion, colour = Country)) +
@@ -924,6 +1005,7 @@ htmltools::tagList(plots)
 ```
 
 ```{r}
+#| label: selected-reasons-per-country-heatmap
 plots <- lapply(unique(significant_reasons_per_country_and_year$Reason), function(reason) {
   ggplotly(ggplot(significant_reasons_per_country_and_year |> filter(Reason == reason),
        aes(x = factor(year), y = factor(Country, levels = rev(top_10_oecd_countries_by_documents$Country)),
@@ -947,6 +1029,7 @@ htmltools::tagList(plots)
 Average proportion of retractions citing each reason across the top 10 countries. The shaded bands show the interquartile range (25th to 75th percentile) across the top countries. Each country counts the same, whatever its number of retractions, and countries without retractions in a year are left out of that year.
 
 ```{r}
+#| label: selected-reasons-across-countries
 plot_reason_proportions_across_groups_by_year(significant_reasons_per_country_and_year,
                                       interactive = TRUE)
 ```
@@ -956,14 +1039,17 @@ plot_reason_proportions_across_groups_by_year(significant_reasons_per_country_an
 Excluding mass retractions
 
 ```{r}
+#| label: top-10-reasons
 top_10_reasons <- select_top_retraction_reasons(retraction_data_nomass, n_top = 10, year_limits = year_limits)
 ```
 
 ```{r}
+#| label: top-10-oecd-countries-print
 print(top_10_oecd_countries_by_documents)
 ```
 
 ```{r}
+#| label: top-10-reasons-per-country-and-year
 top_10_reasons_per_country_and_year <- calculate_proportion_of_retractions_per_year(
   retraction_data_nomass,
   country_list = top_10_oecd_countries_by_documents$Country,
@@ -974,6 +1060,7 @@ top_10_reasons_per_country_and_year <- calculate_proportion_of_retractions_per_y
 ```
 
 ```{r}
+#| label: top-10-reasons-across-countries
 plot_reason_proportions_across_groups_by_year(top_10_reasons_per_country_and_year,
 interactive = TRUE)
 ```
@@ -983,6 +1070,7 @@ interactive = TRUE)
 Excluding mass retractions
 
 ```{r}
+#| label: top-10-reasons-uk-per-year
 top_10_reasons_UK_and_year <- calculate_proportion_of_retractions_per_year(
   retraction_data_nomass,
   country_list = c("United Kingdom"),
@@ -993,11 +1081,13 @@ top_10_reasons_UK_and_year <- calculate_proportion_of_retractions_per_year(
 ```
 
 ```{r}
+#| label: top-10-reasons-uk
 plot_reason_proportions_across_groups_by_year(top_10_reasons_UK_and_year,
 interactive = TRUE)
 ```
 
 ```{r}
+#| label: forest-top-10-reasons
 ggplotly(plot_reason_proportions_forest(
   retraction_data_uk_nomass,
   retraction_data_oecd_nomass,
@@ -1011,10 +1101,12 @@ ggplotly(plot_reason_proportions_forest(
 Excluding mass retractions
 
 ```{r}
+#| label: top-5-reasons
 top_5_reasons <- select_top_retraction_reasons(retraction_data_nomass, n_top = 5, year_limits = year_limits)
 ```
 
 ```{r}
+#| label: top-5-reasons-per-country-and-year
 top_5_reasons_per_country_and_year <- calculate_proportion_of_retractions_per_year(
   retraction_data_nomass,
   country_list = top_10_oecd_countries_by_documents$Country,
@@ -1025,6 +1117,7 @@ top_5_reasons_per_country_and_year <- calculate_proportion_of_retractions_per_ye
 ```
 
 ```{r}
+#| label: top-5-reasons-across-countries
 plot_reason_proportions_across_groups_by_year(top_5_reasons_per_country_and_year,
 interactive = TRUE)
 ```
@@ -1032,6 +1125,7 @@ interactive = TRUE)
 ## Only the UK
 
 ```{r}
+#| label: top-5-reasons-uk-per-year
 top_5_reasons_uk_and_year <- calculate_proportion_of_retractions_per_year(
   retraction_data_nomass,
   country_list = c("United Kingdom"),
@@ -1042,6 +1136,7 @@ top_5_reasons_uk_and_year <- calculate_proportion_of_retractions_per_year(
 ```
 
 ```{r}
+#| label: top-5-reasons-uk
 plot_reason_proportions_across_groups_by_year(top_5_reasons_uk_and_year,
 interactive = TRUE)
 ```
@@ -1049,7 +1144,8 @@ interactive = TRUE)
 ## Predicting UK or OECD
 
 ```{r}
-df_reasons_and_country <- one_hot_encoding_reasons_and_country_type(retraction_data_nomass %>% filter(publication_year >= 2017, publication_year <= 2025, country_class != "Rest of World"))
+#| label: one-hot-reasons-and-country
+df_reasons_and_country <- one_hot_encoding_reasons_and_country_type(retraction_data_nomass %>% filter(publication_year >= year_limits[1], publication_year <= year_limits[2], country_class != "Rest of World"))
 ```
 
 Removing the reasons that appear less than 30 times among the whole OECD.
@@ -1057,6 +1153,7 @@ Removing the reasons that appear less than 30 times among the whole OECD.
 Training a logistic regression to predict United Kingdom vs Other OECD countries based on the retraction reasons of each paper.
 
 ```{r}
+#| label: train-logistic-regressor
 df_reasons_and_country_small <- prune_one_hot_columns(df_reasons_and_country %>% filter(country_class != 'Rest of World'), mincount = 30)
 
 df_reasons_and_country <- divide_by(df_reasons_and_country_small, column = "country_class", targets = c('United Kingdom', 'Other OECD'), proportions = 0.8, seed = 42)
@@ -1067,12 +1164,14 @@ logistic_regressor <- train_logistic_regressor(df_reasons_and_country$train, tar
 Showing the ROC curve.
 
 ```{r}
+#| label: logistic-regressor-auc
 ggplotly(plot_auc(logistic_regressor, df_reasons_and_country$test, targets = c('United Kingdom', 'Other OECD')))
 ```
 
 Analysis of results.
 
 ```{r}
+#| label: logistic-regressor-findings
 summarise_logistic_regressor_findings(logistic_regressor,
                                       reason_names = attr(df_reasons_and_country, "reasons"))
 ```
@@ -1080,6 +1179,7 @@ summarise_logistic_regressor_findings(logistic_regressor,
 # Heterogeneity of the 10 countries in the OECD with most retractions
 
 ```{r}
+#| label: heterogeneity-top-10-oecd
 print(top_10_oecd_countries_by_documents)
 
 ggplotly(plot_reason_heterogeneity(retraction_data_nomass, top_10_oecd_countries_by_documents$Country, top_10_reasons,
@@ -1090,6 +1190,7 @@ ggplotly(plot_reason_heterogeneity(retraction_data_nomass, top_10_oecd_countries
 Proportion of each country's retractions citing each reason from 2017 to 2025. The box goes from the first to the third quartile, the thick line is the median and the whiskers reach the most extreme countries within 1.5 times the interquartile range from the box. countries beyond the whiskers are outliers, shown as asterisks; every other country is a small point. The United Kingdom, which is not part of the boxplots, is shown as a red diamond. Hover over a point, asterisk or diamond to see the country and its counts.
 
 ```{r}
+#| label: boxplot-top-10-reasons
 ggplotly(plot_reason_proportions_boxplot(retraction_data_nomass, top_10_oecd_countries_by_documents$Country, top_10_reasons,
                                          group_col = "Country", year_limits = year_limits,
                                          year_col = publication_year_col,
@@ -1101,6 +1202,7 @@ ggplotly(plot_reason_proportions_boxplot(retraction_data_nomass, top_10_oecd_cou
 The same for only the significant reasons of the UK vs the top 10 OECD countries (without the UK) by number of publications since 2017 excluding mass retractions.
 
 ```{r}
+#| label: boxplot-significant-reasons-uk-top10-oecd
 ggplotly(plot_reason_proportions_boxplot(retraction_data_nomass,
 top_10_oecd_countries_by_documents$Country, selected_reasons_uk_vs_top_10_oecd,
                                          group_col = "Country", year_limits = year_limits,
