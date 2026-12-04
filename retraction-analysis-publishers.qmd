@@ -24,7 +24,7 @@ library(plotly)
 sjr_country_counts <- build_sjr_country_counts("data/sjr_rankings")
 oecd_countries <- load_oecd_countries("data/oecd_countries.csv")
 
-year_limits <- c(2017, 2025)
+year_limits <- c(2017, 2024)
 year_col <- "retraction_year"
 
 retraction_data <- load_retraction_data("data/retraction_watch.csv", year_limits = year_limits, year_col = year_col)
@@ -129,7 +129,7 @@ Average proportion of retractions citing each reason across the top 10 publisher
 ```
 
 
-# Top 10 retraction reasons from 2017 to 2026 for top 10 publishers
+# Top 10 retraction reasons from `r year_limits[1]` to `r year_limits[2]` for top 10 publishers
 
 Excluding mass retractions
 
@@ -153,7 +153,7 @@ plot_reason_proportions_across_groups_by_year(top_10_reasons_per_publisher_and_y
 interactive = TRUE)
 ```
 
-# Top 5 retraction reasons from 2017 to 2026 for top 10 publishers
+# Top 5 retraction reasons from `r year_limits[1]` to `r year_limits[2]` for top 10 publishers
 
 Excluding mass retractions
 
@@ -177,7 +177,7 @@ plot_reason_proportions_across_groups_by_year(top_5_reasons_per_publisher_and_ye
 interactive = TRUE)
 ```
 
-# AI retraction reasons from 2017 to 2026 for top 10 publishers
+# AI retraction reasons from `r year_limits[1]` to `r year_limits[2]` for top 10 publishers
 
 Excluding mass retractions
 
