@@ -961,7 +961,7 @@ plot_reason_proportion_differences <- function(data_a,
           colour = NULL,
           fill = NULL,
           linetype = NULL,
-          title = paste0("Yearly proportions of retraction reasons: ",
+          title = paste0("Yearly proportions of retraction reasons:\n",
                          group_name(1), " (solid) vs ", group_name(2), " (dotted)")
         ) +
         theme_bw() +
@@ -1103,15 +1103,15 @@ plot_reason_proportions_across_groups_by_year <- function(proportions,
                                                   group_label = NULL,
                                                   interactive = FALSE,
                                                   title = NULL) {
+  if (nrow(proportions) == 0) {
+    return(empty_plot("No reasons or years to show", title))
+  }
   if (is.null(group_col)) {
     group_col <- intersect(c("Publisher", "Country"), names(proportions))[1]
     if (is.na(group_col)) {
       stop("`proportions` needs a `Publisher` or `Country` column, ",
            "or set `group_col`.")
     }
-  }
-  if (length(proportions) == 0) {
-    return(empty_plot("No reasons to show"))
   }
   if (is.null(group_label)) {
     group_label <- switch(group_col, Publisher = "publishers",
