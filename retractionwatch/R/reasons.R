@@ -54,7 +54,7 @@ reason_flags <- function(data, group_col = "country_class", split_year = 2017) {
 #' For each period and reason computes the proportion and count of
 #' retractions in every group, the difference in proportions between
 #' `group_a` and `group_b`, a two-sample proportion test p-value and its
-#' Benjamini-Hochberg adjustment.
+#' Benjamini-Hochberg adjustment (`p_adj`).
 #'
 #' Output columns are named `proportion_<group>`, `count_<group>` and
 #' `<group>` (number of retractions in the group).
@@ -62,12 +62,18 @@ reason_flags <- function(data, group_col = "country_class", split_year = 2017) {
 #' @param flags Output of [reason_flags()].
 #' @param group_col Column defining the groups.
 #' @param group_a,group_b Values of `group_col` to compare.
+#' @param adjust_within_period If `TRUE` (default), the p-values are adjusted
+#'   separately within each period, so the adjusted p-values of a period
+#'   only depend on the tests of that period. If `FALSE`, they are adjusted
+#'   over all the reasons of all the periods together, as in the original
+#'   analysis.
 #' @return A tibble with one row per period and reason, sorted by the
 #'   absolute difference in proportions.
 #' @export
 compare_reason_groups <- function(flags, group_col = "country_class",
                                   group_a = "United Kingdom",
-                                  group_b = "Other OECD") {
+                                  group_b = "Other OECD",
+                                  adjust_within_period = TRUE) {
   reasons_compare_wide <- flags %>%
     group_by(period, .data[[group_col]]) %>%
     summarise(
@@ -111,9 +117,11 @@ compare_reason_groups <- function(flags, group_col = "country_class",
       p_value = mapply(
         function(xa, xb, na, nb) stats::prop.test(x = c(xa, xb), n = c(na, nb))$p.value,
         count_a, count_b, n_a, n_b
-      ),
-      p_adj = stats::p.adjust(p_value, method = "BH")
+      )
     ) %>%
+    group_by(across(any_of(if (adjust_within_period) "period"))) %>%
+    mutate(p_adj = stats::p.adjust(p_value, method = "BH")) %>%
+    ungroup() %>%
     arrange(desc(abs(diff)))
 }
 
@@ -147,29 +155,39 @@ group_count_ratios <- function(results, group_a = "United Kingdom",
 #' columns `significant`, `low_count`, `p_adj_filtered` (BH adjustment over
 #' non low-count reasons only) and `significant_filtered`.
 #'
+#' Use the same `adjust_within_period` as in [compare_reason_groups()], so
+#' that `p_adj` and `p_adj_filtered` are adjusted over the same periods.
+#'
 #' @param results Output of [compare_reason_groups()].
 #' @param ratios Output of [group_count_ratios()].
 #' @inheritParams compare_reason_groups
+#' @param adjust_within_period If `TRUE` (default), `p_adj_filtered` is
+#'   adjusted separately within each period; if `FALSE`, over the non
+#'   low-count reasons of all the periods together.
 #' @param threshold Minimum adjusted total count.
 #' @param alpha Significance level.
 #' @return `results` with the added columns.
 #' @export
 flag_low_counts <- function(results, ratios, group_a = "United Kingdom",
                             group_b = "Other OECD", threshold = 500,
-                            alpha = 0.05) {
+                            alpha = 0.05, adjust_within_period = TRUE) {
   results %>%
     mutate(
       significant = p_adj < alpha,
       low_count = unname(ratios[period]) * .data[[paste0("count_", group_a)]] +
-        .data[[paste0("count_", group_b)]] < threshold,
+        .data[[paste0("count_", group_b)]] < threshold
+    ) %>%
+    group_by(across(any_of(if (adjust_within_period) "period"))) %>%
+    mutate(
       p_adj_filtered = NA_real_,
       p_adj_filtered = replace(
         p_adj_filtered,
         !low_count,
         stats::p.adjust(p_value[!low_count], method = "BH")
-      ),
-      significant_filtered = p_adj_filtered < alpha
-    )
+      )
+    ) %>%
+    ungroup() %>%
+    mutate(significant_filtered = p_adj_filtered < alpha)
 }
 
 #' Significant reasons in long format, ready for [plot_significant_reasons()]

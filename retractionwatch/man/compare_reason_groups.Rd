@@ -8,7 +8,8 @@ compare_reason_groups(
   flags,
   group_col = "country_class",
   group_a = "United Kingdom",
-  group_b = "Other OECD"
+  group_b = "Other OECD",
+  adjust_within_period = TRUE
 )
 }
 \arguments{
@@ -17,6 +18,12 @@ compare_reason_groups(
 \item{group_col}{Column defining the groups.}
 
 \item{group_a, group_b}{Values of \code{group_col} to compare.}
+
+\item{adjust_within_period}{If \code{TRUE} (default), the p-values are adjusted
+separately within each period, so the adjusted p-values of a period
+only depend on the tests of that period. If \code{FALSE}, they are adjusted
+over all the reasons of all the periods together, as in the original
+analysis.}
 }
 \value{
 A tibble with one row per period and reason, sorted by the
@@ -26,7 +33,7 @@ absolute difference in proportions.
 For each period and reason computes the proportion and count of
 retractions in every group, the difference in proportions between
 \code{group_a} and \code{group_b}, a two-sample proportion test p-value and its
-Benjamini-Hochberg adjustment.
+Benjamini-Hochberg adjustment (\code{p_adj}).
 }
 \details{
 Output columns are named \verb{proportion_<group>}, \verb{count_<group>} and

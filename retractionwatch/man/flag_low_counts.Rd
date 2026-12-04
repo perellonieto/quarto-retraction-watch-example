@@ -10,7 +10,8 @@ flag_low_counts(
   group_a = "United Kingdom",
   group_b = "Other OECD",
   threshold = 500,
-  alpha = 0.05
+  alpha = 0.05,
+  adjust_within_period = TRUE
 )
 }
 \arguments{
@@ -23,6 +24,10 @@ flag_low_counts(
 \item{threshold}{Minimum adjusted total count.}
 
 \item{alpha}{Significance level.}
+
+\item{adjust_within_period}{If \code{TRUE} (default), \code{p_adj_filtered} is
+adjusted separately within each period; if \code{FALSE}, over the non
+low-count reasons of all the periods together.}
 }
 \value{
 \code{results} with the added columns.
@@ -32,4 +37,8 @@ A reason is low count when \verb{ratio * count_<group_a> + count_<group_b>} is
 below \code{threshold}, with \code{ratio} from \code{\link[=group_count_ratios]{group_count_ratios()}}. Adds the
 columns \code{significant}, \code{low_count}, \code{p_adj_filtered} (BH adjustment over
 non low-count reasons only) and \code{significant_filtered}.
+}
+\details{
+Use the same \code{adjust_within_period} as in \code{\link[=compare_reason_groups]{compare_reason_groups()}}, so
+that \code{p_adj} and \code{p_adj_filtered} are adjusted over the same periods.
 }

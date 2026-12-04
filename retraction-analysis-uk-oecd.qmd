@@ -397,7 +397,7 @@ ggplotly(plot_retraction_rates(retraction_rates,
 
 # Applying reasons: United Kingdom vs Other OECD
 
-Statistical comparison of the retraction reasons between the UK and the rest of the OECD **excluding the mass retractions**. The for each period (pre and post 2017) and retraction reason, computes the proportion and count of retractions in the UK and the rest of the OECD, the difference in proportions, a two-sample proportion test p-value and its Benjamini-Hochberg adjustment.
+Statistical comparison of the retraction reasons between the UK and the rest of the OECD **excluding the mass retractions**. The for each period (pre and post 2017) and retraction reason, computes the proportion and count of retractions in the UK and the rest of the OECD, the difference in proportions, a two-sample proportion test p-value and its Benjamini-Hochberg adjustment, applied separately within each period.
 
 ## The UK and the top 10 OECD countries
 
@@ -481,9 +481,8 @@ knitr::kable(filtered_reasons_augmented %>%
     "add up to 100%.",
     "The p-value comes from a two-sided two-sample test of equal proportions",
     "(chi-squared test with Yates' continuity correction).",
-    "p-adj is the p-value adjusted for multiple comparisons with the Benjamini-Hochberg",
-    "false discovery rate procedure, applied over all reasons in both periods",
-    "(publication years before 2017 and from 2017).",
+    "p-adj is the p-value adjusted for multiple comparisons over all the retraction",
+    "reasons with the Benjamini-Hochberg false discovery rate procedure.",
     "p-adj-filtered applies the same adjustment only to the reasons with enough",
     "retractions for a reliable comparison: reasons whose combined count, with the UK",
     "count rescaled to the size of the Other OECD group, is below 500 are marked as",

@@ -158,9 +158,13 @@ Statistical comparison of the retraction reasons between the UK and the rest of 
 ```{r}
 reasons_compare_results <- retraction_data_nomass |>
   reason_flags("country_class") |>
-  compare_reason_groups(group_col = "country_class", group_a = "United Kingdom", group_b = "Other OECD")
+  # Adjusted over both periods together, as in retraction-analysis.qmd, so
+  # that the checkpoints of the two pages can be compared
+  compare_reason_groups(group_col = "country_class", group_a = "United Kingdom", group_b = "Other OECD",
+                        adjust_within_period = FALSE)
 ratios <- group_count_ratios(reasons_compare_results, "United Kingdom", "Other OECD")
-reasons_compare_results <- flag_low_counts(reasons_compare_results, ratios)
+reasons_compare_results <- flag_low_counts(reasons_compare_results, ratios,
+                                           adjust_within_period = FALSE)
 
 checkpoint(reasons_compare_results, "05_reasons_compare_results")
 
@@ -310,7 +314,7 @@ Not considering mass retractions.
 reasons_compare_results_uk <- retraction_data_nomass |>
   subset(country_class == "United Kingdom") |>
   reason_flags("international") |>
-  compare_reason_groups("international", FALSE, TRUE)
+  compare_reason_groups("international", FALSE, TRUE, adjust_within_period = FALSE)
 checkpoint(reasons_compare_results_uk, "09_reasons_compare_results_uk")
 
 sig_results_uk <- significant_reasons_long(reasons_compare_results_uk,

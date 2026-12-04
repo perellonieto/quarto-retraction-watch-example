@@ -337,3 +337,50 @@ test_that("reasons_in_group() returns the reasons of a group or of all the other
   expect_equal(reasons_in_group("G1", path, invert = TRUE), c("C", "D"))
   expect_error(reasons_in_group("G4", path), "Unknown reason group")
 })
+
+test_that("compare_reason_groups() adjusts the p-values within each period by default", {
+  data <- tibble::tibble(
+    RetractionID = 1:80,
+    publication_year = rep(c(2010, 2020), each = 40),
+    country_class = rep(c("A", "B"), times = 40),
+    Reason = rep(c("R1;", "R2;", "R1;R3;", "R3;", "R2;R3;"), length.out = 80),
+    Mass_Retraction = "Other"
+  )
+  flags <- reason_flags(data, "country_class")
+
+  # prop.test() warns about the small counts of this toy example
+  within <- suppressWarnings(compare_reason_groups(flags, group_a = "A", group_b = "B"))
+  pooled <- suppressWarnings(compare_reason_groups(flags, group_a = "A", group_b = "B",
+                                                   adjust_within_period = FALSE))
+
+  expected_within <- within %>%
+    dplyr::group_by(period) %>%
+    dplyr::mutate(expected = p.adjust(p_value, method = "BH")) %>%
+    dplyr::ungroup()
+  expect_equal(within$p_adj, expected_within$expected)
+  expect_equal(pooled$p_adj, p.adjust(pooled$p_value, method = "BH"))
+  expect_equal(sort(within$p_value), sort(pooled$p_value))
+})
+
+test_that("flag_low_counts() adjusts p_adj_filtered within each period by default", {
+  results <- tibble::tibble(
+    period = rep(c("Pre-2017", "Post-2017"), each = 3),
+    flag = rep(c("R1", "R2", "R3"), times = 2),
+    count_A = c(100, 100, 1, 100, 100, 1),
+    count_B = c(1000, 1000, 1, 1000, 1000, 1),
+    p_value = c(0.01, 0.04, 0.5, 0.02, 0.03, 0.9),
+    p_adj = p.adjust(p_value, method = "BH")
+  )
+  ratios <- c(`Pre-2017` = 1, `Post-2017` = 1)
+
+  within <- flag_low_counts(results, ratios, group_a = "A", group_b = "B")
+  expect_equal(within$low_count, rep(c(FALSE, FALSE, TRUE), 2))
+  expect_equal(within$p_adj_filtered,
+               c(p.adjust(c(0.01, 0.04), "BH"), NA, p.adjust(c(0.02, 0.03), "BH"), NA))
+
+  pooled <- flag_low_counts(results, ratios, group_a = "A", group_b = "B",
+                            adjust_within_period = FALSE)
+  adjusted <- p.adjust(c(0.01, 0.04, 0.02, 0.03), "BH")
+  expect_equal(pooled$p_adj_filtered, c(adjusted[1:2], NA, adjusted[3:4], NA))
+  expect_equal(within$significant_filtered, within$p_adj_filtered < 0.05)
+})
