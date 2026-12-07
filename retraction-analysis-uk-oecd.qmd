@@ -326,18 +326,6 @@ split_colour_linetype_legend(ggplotly(plot_retraction_rates(retraction_rates,
   colour_title = "Country class", linetype_title = "Scenario")
 ```
 
-Only from 2000 to 2023
-
-```{r}
-#| label: retraction-percentage-by-scenario-to-2023
-split_colour_linetype_legend(ggplotly(plot_retraction_rates(retraction_rates,
-  create_subplots = FALSE,
-  scenarios = c("All without mass retractions", "All"),
-  column = "retraction_percentage",
-  year_limits = c(2000, 2023))),
-  colour_title = "Country class", linetype_title = "Scenario")
-```
-
 ```{r}
 #| label: retraction-percentage-without-mass
 ggplotly(plot_retraction_rates(retraction_rates,
@@ -352,6 +340,52 @@ Retractions, published documents (SCImago) and percentage of documents retracted
 ```{r}
 #| label: rest-of-world-rates-table
 rest_of_world_rates <- retraction_rates %>%
+  filter(country_class == "Rest of World",
+         scenario %in% c("All", "All without mass retractions"),
+         publication_year >= 2008,
+         publication_year <= year_limits[2]) %>%
+  select(publication_year, scenario, total_papers, retractions, retraction_percentage) %>%
+  tidyr::pivot_wider(names_from = scenario,
+                     values_from = c(retractions, retraction_percentage)) %>%
+  arrange(publication_year) %>%
+  # As text, so that kable() does not write the years with a thousands mark
+  mutate(publication_year = as.character(publication_year)) %>%
+  select(publication_year, total_papers,
+         `retractions_All`, `retraction_percentage_All`,
+         `retractions_All without mass retractions`,
+         `retraction_percentage_All without mass retractions`)
+
+knitr::kable(rest_of_world_rates,
+             col.names = c("Publication year", "Documents",
+                           "Retractions (All)", "% retracted (All)",
+                           "Retractions (without mass)", "% retracted (without mass)"),
+             format.args = list(big.mark = ","), digits = 3)
+```
+
+
+Only for publications retracted before 2 years since publication
+
+```{r}
+#| label: retraction-percentage-by-scenario-within-2-years
+retraction_rates_within_2_years <- compute_retraction_rates(
+  retraction_data %>%
+    dplyr::filter(retracted_within_two_years == 'Within 2 years'),
+  publication_counts)
+
+split_colour_linetype_legend(ggplotly(plot_retraction_rates(
+  retraction_rates_within_2_years,
+  create_subplots = FALSE,
+  scenarios = c("All without mass retractions", "All"),
+  column = "retraction_percentage",
+  year_limits = c(2000, 2026))),
+  colour_title = "Country class", linetype_title = "Scenario")
+```
+
+Retractions, published documents (SCImago) and percentage of documents retracted per publication year for the Rest of World, with and without mass retractions. The mass retractions (IEEE and Hindawi) are concentrated in a few publication years, and recent years have had less time to accumulate retractions.
+
+```{r}
+#| label: rest-of-world-rates-table-within-2-years
+rest_of_world_rates <- retraction_rates_within_2_years %>%
   filter(country_class == "Rest of World",
          scenario %in% c("All", "All without mass retractions"),
          publication_year >= 2008, publication_year <= year_limits[2]) %>%
@@ -1040,7 +1074,7 @@ plot_reason_proportions_across_groups_by_year(significant_reasons_per_country_an
                                       interactive = TRUE)
 ```
 
-# Top 10 retraction reasons from 2017 to upper limit for top 10 OECD countries
+# Top 10 retraction reasons from `r year_limits[1]` to `r year_limits[2]` for top 10 OECD countries
 
 Excluding mass retractions
 
@@ -1071,7 +1105,7 @@ plot_reason_proportions_across_groups_by_year(top_10_reasons_per_country_and_yea
 interactive = TRUE)
 ```
 
-# Top 10 retraction reasons from 2017 to upper limit for UK
+# Top 10 retraction reasons from `r year_limits[1]` to `r year_limits[2]` for UK
 
 Excluding mass retractions
 
